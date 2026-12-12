@@ -1,3 +1,4 @@
 User-agent: *
 Allow: /
 Sitemap: https://ankarazekavebilimakademisi.com.tr/sitemap.xml
+Disallow: /simge-onerileri/
