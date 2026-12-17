@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Sonuç yükle · Turnuvalar</title>
+<link rel="icon" href="../../simge.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../stil.css?v=20261213">
+<link rel="stylesheet" href="../turnuva.css?v=1">
+<link rel="stylesheet" href="yonet.css?v=1">
+</head>
+<body>
+<header class="ust"><div class="ic">
+<a class="marka" href="../" aria-label="Turnuva sonuçları"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" fill="#141716"/><rect x="6" y="6" width="9.5" height="9.5" fill="#f4f2ec"/><rect x="16.5" y="16.5" width="9.5" height="9.5" fill="#f4f2ec"/><rect x="16.5" y="6" width="9.5" height="9.5" fill="#b3261e"/></svg><span>Turnuva sonuçları<small>Yönetim</small></span></a>
+<nav class="menu"><a href="../" target="_blank" rel="noopener">Siteyi aç</a><a href="#ayar">Bağlantı ayarı</a></nav>
+</div></header>
+
+<main class="trn-sayfa"><div class="ic">
+
+<section class="y-bolum">
+  <p class="etiket">1 · Dosyaları bırakın</p>
+  <h1>Swiss Manager sonuçlarını yükle</h1>
+  <p class="lede">Swiss Manager'dan aldığınız Excel dosyalarını buraya bırakın: alfabetik liste, tur eşlendirme/sonuç dosyaları, geçici ya da final sıralama. Her turdan sonra yalnız o turun dosyalarını bırakmanız yeter; önceki turlar korunur.</p>
+  <label class="birak" id="birak">
+    <input type="file" id="dosya" multiple accept=".xls,.xlsx,.xlsm,.csv">
+    <span class="birak-ic"><b>Dosyaları buraya sürükleyin</b> ya da tıklayıp seçin<small>.xls / .xlsx · birden çok dosya seçilebilir</small></span>
+  </label>
+  <p class="kucuk"><label class="klasor-sec"><input type="file" id="klasor" webkitdirectory multiple> Bütün bir turnuva klasörünü seç</label></p>
+</section>
+
+<section class="y-bolum" id="calisma" hidden>
+  <p class="etiket">2 · Denetleyin</p>
+  <div id="kartlar"></div>
+  <div class="yayin-cubugu">
+    <button class="dugme" id="yayinla" type="button">Sitede yayınla</button>
+    <span id="yayin-durum" class="kucuk" role="status"></span>
+  </div>
+</section>
+
+<section class="y-bolum" id="yayindakiler">
+  <p class="etiket">Yayındaki turnuvalar</p>
+  <div id="yayin-liste"><p class="kucuk">Bağlantı ayarı yapılınca burada görünür.</p></div>
+</section>
+
+<section class="y-bolum" id="ayar">
+  <p class="etiket">Bağlantı ayarı · bu bilgisayarda bir kez</p>
+  <h2>GitHub anahtarı</h2>
+  <p class="kucuk">Sonuçlar <b id="repo-ad"></b> deposuna yazılır. Anahtar yalnız bu tarayıcıda saklanır, siteye gönderilmez.</p>
+  <ol class="kucuk adim-liste">
+    <li>github.com'a girin → sağ üstte profil → <b>Settings</b> → en altta <b>Developer settings</b> → <b>Personal access tokens</b> → <b>Fine-grained tokens</b> → <b>Generate new token</b>.</li>
+    <li>Ad: <i>turnuva sonuçları</i>. Süre: 1 yıl. <b>Repository access</b>: <i>Only select repositories</i> → <b>turnuva-veri</b>.</li>
+    <li><b>Permissions → Repository permissions → Contents</b>: <i>Read and write</i>. Oluşturun, çıkan anahtarı aşağıya yapıştırın.</li>
+  </ol>
+  <div class="ayar-satir">
+    <input type="password" id="anahtar" placeholder="github_pat_…" autocomplete="off" spellcheck="false">
+    <button class="dugme" id="anahtar-kaydet" type="button">Kaydet ve dene</button>
+    <button class="dugme cizgili" id="anahtar-sil" type="button">Bu bilgisayardan sil</button>
+  </div>
+  <p id="anahtar-durum" class="kucuk" role="status"></p>
+</section>
+
+</div></main>
+<script src="../sm_oku.js?v=1"></script>
+<script src="../turnuva.js?v=1"></script>
+<script src="xlsx.full.min.js"></script>
+<script src="yonet.js?v=1"></script>
+</body>
+</html>
