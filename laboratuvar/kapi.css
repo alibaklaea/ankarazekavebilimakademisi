@@ -21,3 +21,13 @@
 .dugmeler { display: flex; flex-wrap: wrap; gap: .75rem; }
 .bekle { min-height: 60vh; display: grid; place-content: center; text-align: center; padding: 2rem; }
 @media (max-width: 860px) { .kapi-metin, .kapi-kutu { grid-column: 1 / -1; } .kapi-metin .liste { display: none; } }
+.baglanti { border: 0; padding: 0; background: none; font: 600 1em var(--sans); color: var(--murekkep); text-decoration: underline; text-underline-offset: .18em; cursor: pointer; }
+.baglanti:hover { color: var(--vurgu); }
+#kip-satir { margin: 1rem 0 0; }
+.lablar { list-style: none; margin: 0 0 1.5rem; padding: 0; border-top: 1px solid var(--cizgi); }
+.lablar a { display: block; padding: 1rem 0; border-bottom: 1px solid var(--cizgi); text-decoration: none; }
+.lablar b { display: block; font: 400 var(--t2)/1.25 var(--serif); }
+.lablar span { color: var(--soluk); font-size: .93rem; }
+.lablar a:hover b { text-decoration: underline; }
+#icerde .dugme { margin-top: 0; }
+#silform { margin-top: 1.25rem; padding-top: 1.25rem; border-top: 1px solid var(--cizgi); }
