@@ -18,6 +18,9 @@
     if (Math.abs(n * 2 - Math.round(n * 2)) < 1e-9) { var t = Math.floor(n), y = n - t > 0.25; return (t || !y ? t : '') + (y ? '½' : ''); }
     return n.toFixed(2).replace('.', ',');
   }
+  // SB ve ortalama hep iki ondalık: "9,50"
+  function p2(n) { return typeof n === 'number' ? n.toFixed(2).replace('.', ',') : p(n); }
+  var IKINCIL = { AM: 1, G: 1 };   // dar ekranda gizlenen ölçütler (sporcu penceresinde görünür)
   // ad soyad yazımı: Swiss Manager "Demİr" gibi büyük İ bırakabiliyor
   function ad(s) {
     return String(s || '').split(' ').map(function (k) {
@@ -43,6 +46,10 @@
   function durumYazi(T) {
     if (T.durum === 'bitti') return 'Tamamlandı';
     var n = sonTur(T), t = n && T.turlar[n];
+    if (T.hesap && n) {
+      var tt = T.hesap.tamamTur || 0;
+      return tt >= n ? n + '. tur bitti' : n + '. tur oynanıyor';
+    }
     if (!n) return 'Başlamadı';
     return n + '. tur ' + (t.sonucluMasa >= t.masalar.length ? 'bitti' : 'oynanıyor');
   }
@@ -130,58 +137,82 @@
     var grupOl = ol.filter(function (x) { return x.o !== 'AM' && x.o !== 'G'; });
     var il = Hs.tip === 'il', h = '';
     h += '<div class="turlar" role="group" aria-label="Tur seç">' + turlar.map(function (n) {
-      return '<button data-srtur="' + n + '"' + (n === k ? ' aria-pressed="true"' : '') + '>' + n + '. tur sonrası</button>'; }).join('') + '</div>';
+      return '<button data-srtur="' + n + '" aria-pressed="' + (n === k) + '">' + n + '. tur sonrası</button>'; }).join('') + '</div>';
     var L = Hs.sporcu[k];
     if (L) {
-      h += '<p class="tablo-bas">' + (T.durum === 'bitti' && k === turlar[turlar.length - 1] ? 'Final sıralaması' : k + '. tur sonrası sporcu sıralaması') + '</p>' +
-        '<div class="tablo-kap"><table class="trn"><thead><tr><th class="sag">Sıra</th><th>Sporcu</th><th class="okulsut">Okul</th>' + (il ? '<th class="okulsut">İlçe</th>' : '') +
-        '<th class="sag">Puan</th>' + ol.map(function (x) { return '<th class="sag">' + e(x.ad) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      var gE = grupEtiketi(T);
+      h += '<p class="sablon-satir">' + (T.durum === 'bitti' && k === turlar[turlar.length - 1] ? 'FİNAL SIRALAMASI' : 'SIRALAMA | ' + k + '. Tur sonrası') + ' |</p>' +
+        '<div class="tablo-kap"><table class="trn sablon"><thead><tr><th class="sag">Sıra</th><th>Soyadı, adı</th><th class="okulsut">' + e(gE) + '</th>' + (il ? '<th class="okulsut">İlçe</th>' : '') +
+        '<th class="sag">Puan</th>' + ol.map(function (x) { return '<th class="sag' + (IKINCIL[x.o] ? ' ikincil' : '') + '">' + e(x.ad) + '</th>'; }).join('') + '</tr></thead><tbody>' +
         L.map(function (r, j) {
           var es = j && L[j - 1].sira === r.sira;
           return '<tr data-ara="' + e(katla(r.ad + ' ' + r.kulup + ' ' + (r.ilce || ''))) + '"' + (r.sira <= 3 && !es ? ' class="ilk' + r.sira + '"' : '') + '>' +
-            '<td class="sag no">' + (es ? '' : r.sira) + '</td><td><button class="sporcu" data-ad="' + e(r.ad) + '">' + e(ad(r.ad)) + '</button><span class="okul-mobil">' + e(r.kulup) + (il && r.ilce ? ' · ' + e(r.ilce) : '') + '</span></td>' +
+            '<td class="sag no">' + (es ? '' : e(r.sira)) + '</td><td><button class="sporcu" data-ad="' + e(r.ad) + '">' + e(r.ad) + '</button><span class="okul-mobil">' + e(r.kulup) + (il && r.ilce ? ' · ' + e(r.ilce) : '') + '</span></td>' +
             '<td class="okulsut">' + e(r.kulup) + '</td>' + (il ? '<td class="okulsut">' + e(r.ilce || '') + '</td>' : '') + '<td class="sag puan">' + p(r.puan) + '</td>' +
-            ol.map(function (x) { return '<td class="sag">' + p(r.eb[x.o]) + '</td>'; }).join('') + '</tr>';
+            ol.map(function (x) { return '<td class="sag' + (IKINCIL[x.o] ? ' ikincil' : '') + '">' + (x.o === 'SB' ? p2(r.eb[x.o]) : p(r.eb[x.o])) + '</td>'; }).join('') + '</tr>';
         }).join('') + '</tbody></table></div>' +
-        '<p class="kucuk aciklama">Eşitlik bozma: ' + ol.map(function (x) { return e(x.ad); }).join(' → ') + '. Ada dokununca sporcunun bütün turları açılır.</p>';
+        '<p class="kucuk aciklama">Eşitlik bozma: ' + ol.map(function (x) { return e(x.ad); }).join(' → ') + '. Ada dokununca sporcunun bütün turları açılır. ' +
+        '<a href="#grup-siralama" class="in-bag">' + e(Hs.grupAdi) + ' sıralamasına in ↓</a></p>';
     } else {
       h += '<p class="kucuk aciklama" style="margin-bottom:1.5rem">Sporcu sıralaması ' + (Hs.ilkSporcuTuru || 3) + '. turdan sonra yayınlanır.</p>';
     }
     var G = Hs.grup[k] || [];
-    h += '<p class="tablo-bas" style="margin-top:2.5rem">' + e(Hs.grupAdi) + ' sıralaması · ' + k + '. tur sonrası</p>' +
-      '<div class="tablo-kap"><table class="trn"><thead><tr><th class="sag">Sıra</th><th>' + e(Hs.grupAdi) + '</th><th class="sag">Sporcu</th><th class="sag">Toplam puan</th>' +
+    h += '<p class="sablon-satir" id="grup-siralama" style="margin-top:2.5rem">' + e(Hs.grupAdi.toLocaleUpperCase('tr')) + ' SIRALAMASI | ' + k + '. Tur sonrası |</p>' +
+      '<div class="tablo-kap"><table class="trn sablon"><thead><tr><th class="sag">Sıra</th><th>' + e(Hs.grupAdi) + '</th><th class="sag">Sporcu</th><th class="sag">Toplam puan</th>' +
       grupOl.map(function (x) { return '<th class="sag okulsut">' + e(x.ad) + '</th>'; }).join('') + '<th class="sag okulsut">Ortalama</th></tr></thead><tbody>' +
       G.map(function (g, j) {
         var es = j && G[j - 1].sira === g.sira;
         return '<tr data-ara="' + e(katla(g.ad + ' ' + g.adlar.join(' '))) + '"' + (g.sira <= 3 && !es ? ' class="ilk' + g.sira + '"' : '') + '>' +
-          '<td class="sag no">' + (es ? '' : g.sira) + '</td><td>' + e(g.ad) + '<span class="okul-mobil" style="display:block">' + e(g.adlar.map(ad).join(', ')) + '</span></td>' +
-          '<td class="sag">' + g.sporcu + (g.sayilan < g.sporcu ? ' <span class="kucuk">(' + g.sayilan + ' sayıldı)</span>' : '') + '</td><td class="sag puan">' + p(g.puan) + '</td>' +
-          grupOl.map(function (x) { return '<td class="sag okulsut">' + p(g.eb[x.o]) + '</td>'; }).join('') + '<td class="sag okulsut">' + p(g.ortalama) + '</td></tr>';
+          '<td class="sag no">' + (es ? '' : e(g.sira)) + '</td><td>' + e(g.ad) + '<span class="okul-mobil" style="display:block">' + e(g.adlar.map(ad).join(', ')) + '</span></td>' +
+          '<td class="sag">' + e(g.sporcu) + (g.sayilan < g.sporcu ? ' <span class="kucuk">(' + e(g.sayilan) + ' sayıldı)</span>' : '') + '</td><td class="sag puan">' + p(g.puan) + '</td>' +
+          grupOl.map(function (x) { return '<td class="sag okulsut">' + (x.o === 'SB' ? p2(g.eb[x.o]) : p(g.eb[x.o])) + '</td>'; }).join('') + '<td class="sag okulsut">' + p2(g.ortalama) + '</td></tr>';
       }).join('') + '</tbody></table></div>' +
       '<p class="kucuk aciklama">' + (T.okulEnIyi ? 'Her ' + (il ? 'ilçeden' : 'okuldan') + ' en iyi ' + T.okulEnIyi + ' sporcunun puanı sayılır. ' : 'Bütün sporcuların puanı toplanır. ') +
       'Eşitlikte sırasıyla ' + grupOl.map(function (x) { return e(x.ad); }).join(', ') + ' toplamına bakılır.</p>';
     return h;
   }
 
+  // Okul/il sütununun adı: Swiss Manager dosyasındaki başlık (İL ADI, OKUL, KULÜP…) ya da hesap türü
+  function grupEtiketi(T) {
+    var g = T.grupEtiket || '';
+    for (var n in (T.turlar || {})) if (T.turlar[n].grupEtiket) { g = T.turlar[n].grupEtiket; break; }
+    return g ? g.toLocaleUpperCase('tr') : (T.hesap && T.hesap.grupAdi ? T.hesap.grupAdi.toLocaleUpperCase('tr') : 'OKUL');
+  }
+  // Şablon: "8. Türkiye Akıl ve Zeka Oyunları Turnuvası" tablosu — MASA | SOYADI, ADI | İL | PUAN | SONUÇ | PUAN | SOYADI, ADI | İL
   function tabloTur(T, n) {
     var t = T.turlar[n]; if (!t) return '<p class="kucuk">Bu tur yüklenmedi.</p>';
+    var okulu = {}; (T.sporcular || []).forEach(function (s) { okulu[s.ad] = s.kulup || ''; });
+    var gk = function (x) { return x.kulup || okulu[x.ad] || ''; };
+    var gE = grupEtiketi(T);
+    var tam = t.masalar.length && t.sonucluMasa >= t.masalar.length;
+    var satir = t.baslik ? String(t.baslik).replace(/\s*\|?\s*$/, '') : ((tam ? 'SONUÇ' : 'EŞLENDİRME') + ' | ' + n + '. Tur');
+    var sporcu = function (x, kaz, sagMi) {
+      return '<td class="' + (sagMi ? '' : '') + (kaz ? 'kazanan' : '') + '"><button class="sporcu" data-ad="' + e(x.ad) + '">' + e(x.ad) + '</button>' +
+        '<span class="okul-mobil">' + e(gk(x)) + '</span></td><td class="grupsut">' + e(gk(x)) + '</td>';
+    };
     var govde = t.masalar.map(function (m) {
       var k = String(m.sonuc || '');
       var kaz = /^1-0|^\+-/.test(k) ? 'sol' : /^0-1|^-\+/.test(k) ? 'sag' : '';
-      return '<tr data-ara="' + e(katla(m.sol.ad + ' ' + m.sag.ad)) + '">' +
-        '<td class="sag no">' + e(m.masa == null ? '' : m.masa) + '</td>' +
-        '<td class="sag kucuk">' + p(m.sol.puan) + '</td>' +
-        '<td class="sag' + (kaz === 'sol' ? ' kazanan' : '') + '"><button class="sporcu" data-ad="' + e(m.sol.ad) + '">' + e(ad(m.sol.ad)) + '</button></td>' +
-        '<td class="orta sonuc">' + (k ? sonucYaz(k) : '<span class="bekliyor">oynanıyor</span>') + '</td>' +
-        '<td' + (kaz === 'sag' ? ' class="kazanan"' : '') + '><button class="sporcu" data-ad="' + e(m.sag.ad) + '">' + e(ad(m.sag.ad)) + '</button></td>' +
-        '<td class="kucuk">' + p(m.sag.puan) + '</td></tr>';
+      return '<tr data-ara="' + e(katla(m.sol.ad + ' ' + m.sag.ad + ' ' + gk(m.sol) + ' ' + gk(m.sag))) + '">' +
+        '<td class="orta no">' + e(m.masa == null ? '' : m.masa) + '</td>' +
+        sporcu(m.sol, kaz === 'sol') +
+        '<td class="orta puansut">' + p(m.sol.puan) + '</td>' +
+        '<td class="orta sonuc">' + (k ? sonucYaz(k) : '–') + '</td>' +
+        '<td class="orta puansut">' + p(m.sag.puan) + '</td>' +
+        sporcu(m.sag, kaz === 'sag', true) + '</tr>';
     }).join('');
     var bay = t.bay.map(function (b) {
-      return '<tr data-ara="' + e(katla(b.ad)) + '"><td></td><td class="sag kucuk">' + p(b.puan) + '</td><td class="sag"><button class="sporcu" data-ad="' + e(b.ad) + '">' + e(ad(b.ad)) + '</button></td>' +
-        '<td class="orta sonuc">' + e((b.sonuc || '').replace(/-+$/, '') || '') + '</td><td class="kucuk" colspan="2">' + (/^0/.test(b.sonuc || '') ? 'oynamadı' : 'bay (tur atladı)') + '</td></tr>';
+      var s = (b.sonuc || '').replace(/-+$/, '');
+      return '<tr class="bay" data-ara="' + e(katla(b.ad + ' ' + gk(b))) + '"><td></td>' + sporcu(b, false) +
+        '<td class="orta puansut">' + p(b.puan) + '</td><td class="orta sonuc">' + e(s ? s + ' - -' : '- -') + '</td><td class="puansut"></td>' +
+        '<td>' + (/^0/.test(b.sonuc || '') ? 'Gelmedi' : 'Tur') + '</td><td class="grupsut"></td></tr>';
     }).join('');
-    return '<div class="tablo-kap"><table class="trn tur"><thead><tr><th class="sag">Masa</th><th class="sag">P</th><th class="sag">' + e(t.solEtiket) +
-      '</th><th class="orta">Sonuç</th><th>' + e(t.sagEtiket) + '</th><th>P</th></tr></thead><tbody>' + govde + bay + '</tbody></table></div>';
+    return '<p class="sablon-satir">' + e(satir) + ' |</p>' +
+      '<div class="tablo-kap"><table class="trn tur sablon"><thead><tr><th class="orta">Masa</th><th>Soyadı, adı</th><th class="grupsut">' + e(gE) + '</th>' +
+      '<th class="orta puansut">Puan</th><th class="orta">Sonuç</th><th class="orta puansut">Puan</th><th>Soyadı, adı</th><th class="grupsut">' + e(gE) + '</th></tr></thead><tbody>' +
+      govde + bay + '</tbody></table></div>' +
+      '<p class="kucuk aciklama">' + (/^(beyaz|siyah)$/i.test(t.solEtiket || '') ? 'Soldaki sporcu ' + e(t.solEtiket.toLocaleLowerCase('tr')) + ', sağdaki ' + e(String(t.sagEtiket).toLocaleLowerCase('tr')) + ' taşlarla oynar. ' : '') +
+      'Puan: tur başındaki puan. Ada dokununca sporcunun bütün turları açılır.</p>';
   }
 
   function tabloOkul(T) {
@@ -218,13 +249,14 @@
     var r = sonL && sonL.find(function (x) { return x.ad === isim; });
     var s = (T.sporcular || []).find(function (x) { return x.ad === isim; }) || r || {};
     var satir = L.map(function (x) {
-      if (x.bay) return '<tr><td class="sag no">' + x.tur + '</td><td colspan="3" class="kucuk">Bay (tur atladı)</td><td class="orta sonuc">' + e(x.sonuc) + '</td></tr>';
-      return '<tr><td class="sag no">' + x.tur + '</td><td class="kucuk">' + e(x.renk) + '</td><td>' + e(ad(x.rakip.ad)) + '</td><td class="kucuk">' + p(x.rakip.puan) + '</td><td class="orta sonuc">' + (x.sonuc ? e(x.sonuc) : '<span class="bekliyor">oynanıyor</span>') + '</td></tr>';
+      if (x.bay) return '<tr><td class="sag no">' + e(x.tur) + '</td><td colspan="3" class="kucuk">Bay (tur atladı)</td><td class="orta sonuc">' + e(x.sonuc) + '</td></tr>';
+      return '<tr><td class="sag no">' + e(x.tur) + '</td><td class="kucuk">' + e(x.renk) + '</td><td>' + e(ad(x.rakip.ad)) + '</td><td class="kucuk">' + p(x.rakip.puan) + '</td><td class="orta sonuc">' + (x.sonuc ? e(x.sonuc) : '<span class="bekliyor">oynanıyor</span>') + '</td></tr>';
     }).join('');
     return '<div class="pencere-ic" role="dialog" aria-modal="true" aria-label="' + e(ad(isim)) + '">' +
       '<button class="kapat" aria-label="Kapat">×</button>' +
       '<p class="etiket">' + e(s.kulup || '') + '</p><h2>' + e(ad(isim)) + '</h2>' +
       (r ? '<p class="ozet"><span><b>' + e(r.sira) + '.</b> sıra</span><span><b>' + p(r.puan) + '</b> puan</span>' + (s.no ? '<span>Başlangıç no <b>' + e(s.no) + '</b></span>' : '') + '</p>' : '') +
+      (r && r.eb && T.hesap ? '<p class="ozet kucuk">' + T.hesap.olcutler.map(function (o, i) { return '<span>' + e(T.hesap.adlar[i]) + ' <b>' + (o === 'SB' ? p2(r.eb[o]) : p(r.eb[o])) + '</b></span>'; }).join('') + '</p>' : '') +
       (L.length ? '<div class="tablo-kap"><table class="trn dar"><thead><tr><th class="sag">Tur</th><th>Renk</th><th>Rakip</th><th>P</th><th class="orta">Sonuç</th></tr></thead><tbody>' + satir + '</tbody></table></div>'
         : '<p class="kucuk">Tur bilgisi yok.</p>') + '</div>';
   }
@@ -243,7 +275,7 @@
     if (T.hesap && durum.sekme === 'okul') durum.sekme = 'siralama';
     var ic = durum.sekme === 'siralama' ? (T.hesap ? tabloHesap(T, durum) : tabloSiralama(T)) : durum.sekme === 'okul' ? tabloOkul(T) : durum.sekme === 'liste' ? tabloListe(T)
       : (turlar.length ? '<div class="turlar" role="group" aria-label="Tur seç">' + turlar.map(function (n) {
-          return '<button data-tur="' + n + '"' + (n === durum.tur ? ' aria-pressed="true"' : '') + '>' + n + '. tur</button>';
+          return '<button data-tur="' + n + '" aria-pressed="' + (n === durum.tur) + '">' + n + '. tur</button>';
         }).join('') + '</div>' + tabloTur(T, durum.tur) : '<p class="kucuk">Henüz tur yüklenmedi.</p>');
 
     kap.innerHTML =
@@ -259,7 +291,7 @@
       }).join('') + '</div>' +
       '<div class="arac"><label class="ara"><span class="gizli-metin">Ara</span><input type="search" placeholder="Sporcu ya da okul ara" value="' + e(durum.ara || '') + '"></label>' +
         '<button class="dugme cizgili yazdir" type="button">Yazdır</button></div>' +
-      '<div class="trn-govde">' + ic + '</div>' +
+      '<div class="trn-govde">' + (durum.sekme !== 'liste' ? '<div class="sablon-ust"><b>' + e(T.etkinlik || T.kategori) + '</b>' + (T.kategori && T.etkinlik ? '<span>' + e(T.kategori) + '</span>' : '') + '</div>' : '') + ic + '</div>' +
       '<p class="kucuk ara-bos" hidden>Aramaya uyan kayıt yok. Başka bir sekmeye ya da tura bakın.</p>' +
       '<div class="pencere" hidden></div>';
     suz(kap);

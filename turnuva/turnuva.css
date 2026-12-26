@@ -89,3 +89,34 @@ body.pencere-acik { overflow: hidden; }
   .sporcu { text-decoration: none; }
   .rozet.canli::before { animation: none; }
 }
+
+/* ---------- Şablon: Türkiye Akıl ve Zekâ Oyunları Turnuvası eşlendirme/sonuç tablosu ---------- */
+.sablon-ust { text-align: center; border: 1px solid #b9c2a8; border-bottom: 0; margin-top: .5rem; }
+.sablon-ust b { display: block; padding: .55rem .75rem; font-size: 1.05rem; font-weight: 700; background: #fff; }
+.sablon-ust span { display: block; padding: .45rem .75rem; font-weight: 700; background: #d8e4bc; border-top: 1px solid #b9c2a8; }
+.sablon-satir { margin: 1.25rem 0 .35rem; font-weight: 700; font-size: .92rem; letter-spacing: .01em; }
+.sablon-ust + .turlar, .sablon-ust + .sablon-satir { margin-top: 1rem; }
+table.trn.sablon { border-collapse: collapse; border: 1px solid #b9c2a8; font-size: .93rem; }
+table.trn.sablon th { background: #e9ece4; color: #141716; font-weight: 700; text-transform: uppercase; letter-spacing: .02em; font-size: .78rem;
+  border: 1px solid #b9c2a8; padding: .5rem .55rem; }
+table.trn.sablon td { border-left: 1px solid #cfd6c2; border-right: 1px solid #cfd6c2; padding: .42rem .55rem; }
+table.trn.sablon tbody tr:nth-child(even) td { background: #d8e4bc; }
+table.trn.sablon tbody tr:nth-child(odd) td { background: #fff; }
+table.trn.sablon tbody tr:hover td { background: #c6d7a0; }
+table.trn.sablon td.no { font-family: inherit; color: #141716; width: auto; }
+table.trn.sablon .sporcu { text-transform: none; }
+table.trn.sablon td.puansut { width: 3.5rem; }
+table.trn.sablon tr.bay td { font-style: normal; }
+table.trn.sablon td.sonuc { width: 5rem; }
+.in-bag { white-space: nowrap; }
+@media (max-width: 700px) {
+  table.trn.sablon { font-size: .84rem; }
+  table.trn.sablon th, table.trn.sablon td { padding: .4rem .3rem; }
+  table.trn .ikincil, table.trn.sablon .grupsut, table.trn.sablon .puansut { display: none; }
+  table.trn.sablon .okul-mobil { display: block; font-size: .76rem; color: #4d544f; }
+  table.trn.sablon .sporcu { text-align: left; }
+}
+@media print {
+  table.trn.sablon tbody tr:nth-child(even) td { background: #d8e4bc !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  table.trn.sablon th, .sablon-ust span { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}

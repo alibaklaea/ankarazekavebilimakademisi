@@ -24,7 +24,7 @@
 
   // "1-0" -> [sol, sağ, oynandı]
   function sonucCoz(s) {
-    s = String(s || '').replace(/\s+/g, '');
+    s = String(s || '').replace(/\s+/g, '').replace(/1\/2/g, '½').replace(/[Ff]/g, '').replace(/:/g, '-');
     var m = s.match(/^(1|0|½|0\.5)-(1|0|½|0\.5)$/);
     if (m) { var v = function (x) { return x === '½' || x === '0.5' ? 0.5 : +x; }; return [v(m[1]), v(m[2]), true]; }
     if (/^\+-+$/.test(s)) return [1, 0, false];
@@ -34,7 +34,7 @@
   }
   // bay satırı: "1--" tam puan, "½--" yarım, "0--" gelmedi
   function bayPuan(s) {
-    s = String(s || '').replace(/\s+/g, '');
+    s = String(s || '').replace(/\s+/g, '').replace(/1\/2/g, '½');
     if (/^1/.test(s) || /^\+/.test(s)) return 1;
     if (/^½|^0\.5/.test(s)) return 0.5;
     if (/^0/.test(s) || /^-/.test(s)) return 0;
@@ -51,14 +51,27 @@
 
   // Sporcular: ad anahtar. Başlangıç no: liste > SM sıralaması > ilk görülme
   function sporcuListesi(T) {
+    // Kesin bilgi: Swiss Manager sıralama ve eşlendirme dosyalarındaki B.NO. ve okul/il.
+    // Alfabetik listedeki "No." bazen yalnız sıra sayısıdır; kesin numara yoksa kullanılır.
+    var K = {};
+    var kesin = function (s) {
+      if (!s || !s.ad) return;
+      var k = K[s.ad] = K[s.ad] || {};
+      if (k.no == null && s.no != null) k.no = s.no;
+      if (!k.kulup && s.kulup) k.kulup = s.kulup;
+    };
+    (T.ekSporcu || []).forEach(kesin);
+    if (T.siralama) T.siralama.satirlar.forEach(kesin);
     var D = {}, L = [];
     var ekle = function (ad, no, kulup) {
       if (!ad) return;
-      if (!D[ad]) { D[ad] = { ad: ad, no: no, kulup: kulup || '' }; L.push(D[ad]); }
+      var k = K[ad] || {};
+      if (!D[ad]) { D[ad] = { ad: ad, no: k.no != null ? k.no : no, kulup: k.kulup || kulup || '' }; L.push(D[ad]); }
       else { if (D[ad].no == null && no != null) D[ad].no = no; if (!D[ad].kulup && kulup) D[ad].kulup = kulup; }
     };
     (T.sporcular || []).forEach(function (s) { ekle(s.ad, s.no, s.kulup); });
     if (T.siralama) T.siralama.satirlar.forEach(function (s) { ekle(s.ad, s.no, s.kulup); });
+    (T.ekSporcu || []).forEach(function (s) { ekle(s.ad, s.no, s.kulup); });
     Object.keys(T.turlar || {}).map(Number).sort(function (a, b) { return a - b; }).forEach(function (n) {
       var t = T.turlar[n];
       t.masalar.forEach(function (m) { ekle(m.sol.ad, m.sol.no); ekle(m.sag.ad, m.sag.no); });
@@ -147,8 +160,10 @@
   function grupSiralamasi(sporcuSira, grupBul, olcutler, enIyi) {
     olcutler = (olcutler || TAZOF).filter(function (o) { return o !== 'AM' && o !== 'G'; });
     var G = {}, L = [];
+    var disarida = [];
     sporcuSira.forEach(function (r) {
-      var g = grupBul(r) || 'Belirtilmemiş';
+      var g = grupBul(r);
+      if (!g) { disarida.push(r.ad); return; }   // okulu/ilçesi bilinmeyen sporcu grup sıralamasına girmez
       if (!G[g]) { G[g] = { ad: g, uyeler: [] }; L.push(G[g]); }
       G[g].uyeler.push(r);
     });
@@ -170,7 +185,7 @@
       return a.ad.localeCompare(b.ad, 'tr');
     });
     L.forEach(function (g, i) { g.sira = i && esit(L[i - 1], g) ? L[i - 1].sira : i + 1; });
-    L.olcutler = olcutler;
+    L.olcutler = olcutler; L.disarida = disarida;
     return L;
   }
 

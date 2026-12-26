@@ -22,7 +22,7 @@
   }
   function tamsayi(x) { var n = sayi(x); return n != null && Math.floor(n) === n ? n : null; }
 
-  var BAY_ADLARI = /^(-|—|tur|tur atlama|bay|bye|spielfrei|serbest)$/i;
+  var BAY_ADLARI = /^(-|—|tur|tur atlama|bay|bye|spielfrei|serbest|eşlendirilmedi|eslendirilmedi|not paired|nicht gepaart|unpaired)$/i;
   var RENK = { WHITE: 'Beyaz', BLACK: 'Siyah', 'BEYAZ': 'Beyaz', 'SİYAH': 'Siyah', WEISS: 'Beyaz', SCHWARZ: 'Siyah' };
 
   function bos(satir) { return !satir || satir.every(function (c) { return TEMIZ(c) === ''; }); }
@@ -33,7 +33,7 @@
     for (var i = 0; i < satirlar.length; i++) {
       var H = satirlar[i].map(BUYUK);
       var dolu = H.filter(Boolean).length;
-      if (dolu >= 2 && H.some(function (h) { return h === 'MASA' || h === 'SIRA' || h === 'İSİM' || h === 'NAME' || h === 'B.NO.' || h === 'NO.'; })) { bas = i; break; }
+      if (dolu >= 2 && H.some(function (h) { return h === 'MASA' || h === 'BO.' || h === 'SIRA' || h === 'RK.' || h === 'İSİM' || h === 'NAME' || h === 'B.NO.' || h === 'NO.' || h === 'SNO'; })) { bas = i; break; }
     }
     if (bas < 0) return null;
     var basliklar = [], kunye = {};
@@ -41,7 +41,7 @@
       var ilk = TEMIZ(satirlar[j].find(function (c) { return TEMIZ(c) !== ''; }) || '');
       if (!ilk) continue;
       var m = ilk.match(/^([^:]{2,40}?)\s*:\s*(.*)$/);
-      if (m) kunye[BUYUK(m[1])] = TEMIZ(m[2]); else basliklar.push(ilk);
+      if (m && /ORGAN|DİREKTÖR|DIRECTOR|HAKEM|ARBITER|ŞEHİR|CITY|TARİH|DATE|YER|FEDERASYON|FEDERATION|TEMPO|RATE OF PLAY|ÜLKE|COUNTRY/.test(BUYUK(m[1]))) kunye[BUYUK(m[1])] = TEMIZ(m[2]); else basliklar.push(ilk);
     }
     var govde = [];
     for (var k = bas + 1; k < satirlar.length; k++) {
@@ -53,7 +53,7 @@
     // tür satırı: "Alfabetik liste", "Tur 3", "Final sıralaması", "3. turdan sonra sıralama" ...
     var tur = '';
     for (var b = basliklar.length - 1; b >= 0; b--) {
-      if (/alfabetik|başlangıç|baslangic|^tur\s*\d+|^round\s*\d+|\d+\.?\s*tur(dan)?\s+sonra|after round|sıralama|siralama|ranking|çapraz|crosstable|liste/i.test(basliklar[b])) {
+      if (/alfabetik|başlangıç|baslangic|^tur\s*\d+|^round\s*\d+|^(eşlendirme|eslendirme|sonuç|sonuc|pairings?|results?)\b.*\btur\b|\btur\s+\d+\s+de\b|\|\s*\d+\.\s*tur\b|^(eşlendirme|sonuç)\s*\|?\s*\d+\.?\s*tur|\d+\.?\s*tur(dan)?\s+sonra|after round|sıralama|siralama|ranking|çapraz|crosstable|liste/i.test(basliklar[b])) {
         tur = basliklar.splice(b, 1)[0]; break;
       }
     }
@@ -73,20 +73,22 @@
 
   function eslendirmeOku(p, dosyaAdi) {
     var H = p.H;
-    var masa = H.indexOf('MASA') >= 0 ? H.indexOf('MASA') : H.indexOf('BRETT');
+    var masa = ['MASA', 'BO.', 'BRETT', 'BOARD'].map(function (k) { return H.indexOf(k); }).filter(function (i) { return i >= 0; })[0];
+    if (masa == null) masa = -1;
     var sonuc = H.findIndex(function (h) { return h === 'SONUÇ' || h === 'RESULT' || h === 'ERGEBNIS'; });
     var bilinen = {};
-    var ad = [], no = [], puan = [];
+    var ad = [], no = [], puan = [], grup = [];
     H.forEach(function (h, i) {
       if (i === masa || i === sonuc || !h) return;
       if (h === 'B.NO.' || h === 'NO.' || h === 'SNO') no.push(i);
-      else if (h === 'PUAN' || h === 'PTS.' || h === 'PKT.') puan.push(i);
-      else if (!/^(ELO|RTG|FED|KULÜP|TİTR|TITLE)/.test(h)) ad.push(i);
+      else if (h === 'PUAN' || h === 'PTS.' || h === 'PKT.' || h === 'PTS') puan.push(i);
+      else if (/^(KULÜP|KULUP|CLUB|VEREIN|OKUL|İL|IL|ŞEHİR|SEHIR|CITY|İLÇE|ILCE|TAKIM|TEAM)\b|^İL ADI|^KULÜP\/ŞEHİR/.test(h)) grup.push(i);
+      else if (!/^(ELO|RTG|FED|TİTR|TITLE|ULUSAL|NAT)/.test(h)) ad.push(i);
     });
     if (ad.length < 2 || sonuc < 0) return null;
     var sol = ad[0], sag = ad[1];
     var yan = function (L, solMu) { return L.filter(function (i) { return solMu ? i < sonuc : i > sonuc; })[0]; };
-    var sutun = { solNo: yan(no, true), sagNo: yan(no, false), solPuan: yan(puan, true), sagPuan: yan(puan, false) };
+    var sutun = { solNo: yan(no, true), sagNo: yan(no, false), solPuan: yan(puan, true), sagPuan: yan(puan, false), solGrup: yan(grup, true), sagGrup: yan(grup, false) };
     var etiket = function (i) { return RENK[H[i]] || p.Hham[i]; };
 
     var turNo = null, m = (p.turSatiri.match(/(\d+)/) || (dosyaAdi || '').match(/tur_?(\d+)/i));
@@ -97,13 +99,17 @@
     p.govde.forEach(function (r) {
       var A = { ad: r[sol], no: sutun.solNo != null ? tamsayi(r[sutun.solNo]) : null, puan: sutun.solPuan != null ? sayi(r[sutun.solPuan]) : null };
       var B = { ad: r[sag], no: sutun.sagNo != null ? tamsayi(r[sutun.sagNo]) : null, puan: sutun.sagPuan != null ? sayi(r[sutun.sagPuan]) : null };
+      if (sutun.solGrup != null && r[sutun.solGrup]) A.kulup = TEMIZ(r[sutun.solGrup]);
+      if (sutun.sagGrup != null && r[sutun.sagGrup]) B.kulup = TEMIZ(r[sutun.sagGrup]);
       if (!A.ad) return;
       var s = (r[sonuc] || '').replace(/\s+/g, '');
-      if (!B.ad || (B.no == null && BAY_ADLARI.test(B.ad))) { bay.push({ ad: A.ad, no: A.no, puan: A.puan, sonuc: s }); return; }
+      if (/^[-–—:]{0,2}$/.test(s)) s = '';   // şablondaki boş sonuç " - " ya da " - - " henüz oynanmadı demektir ("---" çift hükmendir, kalır)
+      if (!B.ad || (B.no == null && BAY_ADLARI.test(B.ad))) { bay.push({ ad: A.ad, no: A.no, puan: A.puan, kulup: A.kulup, sonuc: s }); return; }
       masalar.push({ masa: tamsayi(r[masa]), sol: A, sag: B, sonuc: s });
     });
     var dolu = masalar.filter(function (x) { return x.sonuc; }).length;
-    return { tur: 'eslendirme', no: turNo, solEtiket: etiket(sol), sagEtiket: etiket(sag), masalar: masalar, bay: bay, sonucluMasa: dolu };
+    return { tur: 'eslendirme', no: turNo, baslik: p.turSatiri, solEtiket: etiket(sol), sagEtiket: etiket(sag), grupEtiket: sutun.solGrup != null ? p.Hham[sutun.solGrup] : '',
+             masalar: masalar, bay: bay, sonucluMasa: dolu };
   }
 
   function siralamaOku(p, dosyaAdi) {
@@ -160,8 +166,9 @@
     var p = bolumle(satirlar || []);
     if (!p) return { tur: 'bilinmiyor', neden: 'Başlık satırı (MASA / SIRA / İSİM) bulunamadı' };
     var H = p.H, sonuc;
-    if (H.indexOf('MASA') >= 0 || H.indexOf('BRETT') >= 0 || /^(tur|round)\s*\d+/i.test(p.turSatiri)) sonuc = eslendirmeOku(p, dosyaAdi);
-    else if ((H.indexOf('SIRA') >= 0 || H.indexOf('RK.') >= 0) && H.indexOf('PUAN') >= 0) sonuc = siralamaOku(p, dosyaAdi);
+    var varmi = function (L) { return L.some(function (k) { return H.indexOf(k) >= 0; }); };
+    if (varmi(['MASA', 'BO.', 'BRETT', 'BOARD']) || /^(tur|round)\s*\d+/i.test(p.turSatiri)) sonuc = eslendirmeOku(p, dosyaAdi);
+    else if (varmi(['SIRA', 'RK.', 'RANK', 'RG.']) && varmi(['PUAN', 'PTS.', 'PTS', 'PKT.', 'POINTS'])) sonuc = siralamaOku(p, dosyaAdi);
     else sonuc = listeOku(p);
     if (!sonuc) return { tur: 'bilinmiyor', neden: 'Sütunlar tanınmadı: ' + p.Hham.filter(Boolean).join(', ') };
     sonuc.etkinlik = p.basliklar[0] || '';
@@ -192,8 +199,33 @@
     if (p.tur === 'liste') { T.sporcular = p.sporcular; return 'Başlangıç listesi: ' + p.sporcular.length + ' sporcu'; }
     if (p.tur === 'eslendirme') {
       var eski = T.turlar[p.no];
-      if (eski && eski.sonucluMasa > p.sonucluMasa) return p.no + '. tur: eldeki dosyada daha çok sonuç var, eskisi korundu';
-      T.turlar[p.no] = { no: p.no, solEtiket: p.solEtiket, sagEtiket: p.sagEtiket, masalar: p.masalar, bay: p.bay, sonucluMasa: p.sonucluMasa };
+      // Aynı turun iki dosyası: tarih biliniyorsa EN YENİ dosya kazanır (düzeltilen sonuç, yeniden eşlendirme);
+      // tarih yoksa (tarayıcıdan yükleme) daha çok sonucu olan kalır.
+      if (eski) {
+        // Eşlendirme birebir aynıysa sonuçlar birleşir: sonradan kaydedilen "yalnız eşlendirme" listesi sonuçları silmez
+        var imza = function (t) { return t.masalar.map(function (m) { return m.sol.ad + '|' + m.sag.ad; }).join('#'); };
+        if (imza(eski) === imza(p)) {
+          p = JSON.parse(JSON.stringify(p));   // önbellekteki dosya okumasını değiştirme
+          var yeniOnde = (p.zaman && eski.zaman) ? p.zaman >= eski.zaman : true;
+          p.masalar.forEach(function (m, i) {
+            var e2 = eski.masalar[i].sonuc;
+            if (!m.sonuc || (!yeniOnde && e2)) m.sonuc = e2 || m.sonuc;
+          });
+          p.bay.forEach(function (b) { var eb = eski.bay.filter(function (x) { return x.ad === b.ad; })[0]; if (eb && (!b.sonuc || (!yeniOnde && eb.sonuc))) b.sonuc = eb.sonuc || b.sonuc; });
+          p.sonucluMasa = p.masalar.filter(function (m) { return m.sonuc; }).length;
+          if (!yeniOnde) p.zaman = eski.zaman;
+          p.baslik = p.baslik || eski.baslik; p.grupEtiket = p.grupEtiket || eski.grupEtiket;
+        } else {
+          var yeniMi = (p.zaman && eski.zaman) ? p.zaman >= eski.zaman : p.sonucluMasa >= eski.sonucluMasa;
+          if (!yeniMi) return p.no + '. tur: eldeki dosya daha yeni, bu dosya atlandı';
+        }
+      }
+      T.turlar[p.no] = { no: p.no, baslik: p.baslik || '', solEtiket: p.solEtiket, sagEtiket: p.sagEtiket, grupEtiket: p.grupEtiket || '',
+                         masalar: p.masalar, bay: p.bay, sonucluMasa: p.sonucluMasa, zaman: p.zaman || null };
+      if (p.grupEtiket && !T.grupEtiket) T.grupEtiket = p.grupEtiket;
+      T.ekSporcu = T.ekSporcu || [];
+      p.masalar.forEach(function (m) { [m.sol, m.sag].forEach(function (x) { if (x.kulup) T.ekSporcu.push({ ad: x.ad, no: x.no, kulup: x.kulup }); }); });
+      p.bay.forEach(function (x) { if (x.kulup) T.ekSporcu.push({ ad: x.ad, no: x.no, kulup: x.kulup }); });
       return p.no + '. tur: ' + p.masalar.length + ' masa, ' + (p.sonucluMasa === p.masalar.length ? 'sonuçlar tam' : p.sonucluMasa + ' sonuç');
     }
     if (p.tur === 'siralama') {
