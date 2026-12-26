@@ -265,13 +265,16 @@
   function ciz(kap, T, durum) {
     durum = durum || kap._durum || {};
     var turlar = turNolari(T);
-    if (!durum.sekme) durum.sekme = (T.hesap ? hesapTurlari(T).length : T.siralama) ? 'siralama' : (turlar.length ? 'tur' : 'liste');
+    // Tur sürüyorsa (son turun sonuçları eksik) sayfa o turun eşlendirmesiyle açılır: veli önce "kimle, hangi masada" bakar
+    var sonT = turlar.length && T.turlar[turlar[turlar.length - 1]];
+    var surenTur = T.durum !== 'bitti' && sonT && sonT.sonucluMasa < sonT.masalar.length;
+    if (!durum.sekme) durum.sekme = surenTur ? 'tur' : (T.hesap ? hesapTurlari(T).length : T.siralama) ? 'siralama' : (turlar.length ? 'tur' : 'liste');
     if (!durum.tur || !T.turlar[durum.tur]) durum.tur = turlar[turlar.length - 1];
     kap._durum = durum; kap._T = T;
     var k = T.kunye || {};
     var kunye = [k.tarih, k.sehir, k.organizator].filter(Boolean).map(e).join(' · ');
-    var sek = T.hesap ? [['siralama', 'Sıralama'], ['tur', 'Turlar'], ['liste', 'Başlangıç listesi']]
-      : [['siralama', 'Sıralama'], ['tur', 'Turlar'], ['okul', 'Okullar'], ['liste', 'Başlangıç listesi']];
+    var sek = T.hesap ? [['tur', 'Eşlendirme / Sonuçlar'], ['siralama', 'Sıralama'], ['liste', 'Başlangıç listesi']]
+      : [['siralama', 'Sıralama'], ['tur', 'Eşlendirme / Sonuçlar'], ['okul', 'Okullar'], ['liste', 'Başlangıç listesi']];
     if (T.hesap && durum.sekme === 'okul') durum.sekme = 'siralama';
     var ic = durum.sekme === 'siralama' ? (T.hesap ? tabloHesap(T, durum) : tabloSiralama(T)) : durum.sekme === 'okul' ? tabloOkul(T) : durum.sekme === 'liste' ? tabloListe(T)
       : (turlar.length ? '<div class="turlar" role="group" aria-label="Tur seç">' + turlar.map(function (n) {
