@@ -95,7 +95,8 @@
         var s = m.sonuc ? (m.sonuc.split('-')[solMu ? 0 : 1] || '') : '';
         if (m.sonuc === '+--' || m.sonuc === '+-') s = solMu ? '+' : '–';
         if (m.sonuc === '--+' || m.sonuc === '-+') s = solMu ? '–' : '+';
-        L.push({ tur: n, masa: m.masa, renk: solMu ? t.solEtiket : t.sagEtiket, rakip: solMu ? m.sag : m.sol, sonuc: s });
+        var rk = String((solMu ? t.solEtiket : t.sagEtiket) || '').replace(/^white$/i, 'Beyaz').replace(/^black$/i, 'Siyah');
+        L.push({ tur: n, masa: m.masa, renk: rk, rakip: solMu ? m.sag : m.sol, sonuc: s });
       });
       t.bay.forEach(function (b) { if (b.ad === isim) L.push({ tur: n, bay: true, sonuc: (b.sonuc || '').replace(/-+$/, '') }); });
     });
@@ -352,9 +353,26 @@
       }).join('');
   }
 
+  // Son alınan veri telefonda saklanır: internet kesilirse en son eşlendirme ve sıralama görünmeye devam eder.
   function getir(yol) {
+    var anahtar = 'trn:' + yol;
     return fetch(VERI + yol + (yol.indexOf('?') < 0 ? '?' : '&') + 'v=' + Date.now(), { cache: 'no-store' })
-      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); });
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (j) {
+        try { localStorage.setItem(anahtar, JSON.stringify({ z: Date.now(), j: j })); } catch (e) { /* yer yok */ }
+        cevrimdisi(null); return j;
+      })
+      .catch(function (h) {
+        var k = null; try { k = JSON.parse(localStorage.getItem(anahtar) || 'null'); } catch (e) { /* bozuk */ }
+        if (!k || String(h.message) === '404') throw h;
+        cevrimdisi(k.z); return k.j;
+      });
+  }
+  function cevrimdisi(z) {
+    var u = document.getElementById('cevrimdisi');
+    if (!z) { if (u) u.remove(); return; }
+    if (!u) { u = document.createElement('p'); u.id = 'cevrimdisi'; u.setAttribute('role', 'status'); document.body.insertBefore(u, document.body.firstChild); }
+    u.textContent = 'İnternet bağlantısı yok. ' + new Date(z).toLocaleString('tr-TR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) + ' tarihli son sonuçlar gösteriliyor.';
   }
 
   function baslat() {
@@ -383,6 +401,6 @@
     });
   }
 
-  window.Turnuva = { ciz: ciz, bagla: baglaOlaylar, durumYazi: durumYazi, okullar: okullar, sonTur: sonTur, VERI: VERI };
+  window.Turnuva = { getir: getir, ciz: ciz, bagla: baglaOlaylar, durumYazi: durumYazi, okullar: okullar, sonTur: sonTur, VERI: VERI };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', baslat); else baslat();
 })();

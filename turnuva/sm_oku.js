@@ -23,7 +23,7 @@
   function tamsayi(x) { var n = sayi(x); return n != null && Math.floor(n) === n ? n : null; }
 
   var BAY_ADLARI = /^(-|—|tur|tur atlama|bay|bye|spielfrei|serbest|eşlendirilmedi|eslendirilmedi|not paired|nicht gepaart|unpaired)$/i;
-  var RENK = { WHITE: 'Beyaz', BLACK: 'Siyah', 'BEYAZ': 'Beyaz', 'SİYAH': 'Siyah', WEISS: 'Beyaz', SCHWARZ: 'Siyah' };
+  var RENK = { WHITE: 'Beyaz', BLACK: 'Siyah', 'WHİTE': 'Beyaz', 'WEİSS': 'Beyaz', 'BEYAZ': 'Beyaz', 'SİYAH': 'Siyah', WEISS: 'Beyaz', SCHWARZ: 'Siyah' };
 
   function bos(satir) { return !satir || satir.every(function (c) { return TEMIZ(c) === ''; }); }
 
