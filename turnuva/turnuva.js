@@ -290,6 +290,7 @@
         '<p class="trn-durum"><span class="rozet ' + (T.durum === 'bitti' ? 'bitti' : 'canli') + '">' + e(durumYazi(T)) + '</span>' +
           (T.guncelleme ? '<span class="kucuk">Son güncelleme ' + e(zaman(T.guncelleme)) + '</span>' : '') + '</p>' +
       '</header>' +
+      kategoriGecis(T, kap._kardes) +
       '<div class="sekmeler" role="tablist">' + sek.map(function (s) {
         return '<button role="tab" data-sekme="' + s[0] + '" aria-selected="' + (durum.sekme === s[0]) + '">' + s[1] + '</button>';
       }).join('') + '</div>' +
@@ -299,6 +300,20 @@
       '<p class="kucuk ara-bos" hidden>Aramaya uyan kayıt yok. Başka bir sekmeye ya da tura bakın.</p>' +
       '<div class="pencere" hidden></div>';
     suz(kap);
+  }
+
+  // Aynı turnuvanın diğer oyun kategorileri: başlığın altında düğmeler
+  function kategoriGecis(T, L) {
+    if (!L) return '';
+    var ayni = L.filter(function (x) { return !x.gizli && (x.etkinlik || x.kategori) === (T.etkinlik || T.kategori); });
+    if (ayni.length < 2) return '';
+    return '<nav class="kat-gecis" aria-label="Bu turnuvanın kategorileri">' + oyunGruplari(ayni).map(function (og) {
+      return '<div class="kg-oyun"><span class="kg-ad">' + e(og.oyun === 'Diğer' ? 'Kategoriler' : og.oyun) + '</span>' + og.kategoriler.map(function (x) {
+        var ad = og.oyun === 'Diğer' ? (x.kategori || x.etkinlik) : kademe(x.kategori, og.oyun);
+        return x.id === T.id ? '<span class="kg-kat secili" aria-current="page">' + e(ad) + '</span>'
+          : '<a class="kg-kat" href="?t=' + encodeURIComponent(x.id) + '">' + e(ad) + (x.durum !== 'bitti' ? ' <i class="kg-canli" aria-label="sürüyor"></i>' : '') + '</a>';
+      }).join('') + '</div>';
+    }).join('') + '</nav>';
   }
 
   function suz(kap) {
@@ -326,31 +341,82 @@
     });
     kap.addEventListener('click', function (ev) { if (ev.target.classList && ev.target.classList.contains('pencere')) kapat(kap); });
     document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') kapat(kap); });
-    kap.addEventListener('input', function (ev) { if (ev.target.type === 'search') { kap._durum.ara = ev.target.value; suz(kap); } });
+    kap.addEventListener('input', function (ev) { if (ev.target.type === 'search' && kap._durum && ev.target.id !== 'liste-ara') { kap._durum.ara = ev.target.value; suz(kap); } });
   }
   function kapat(kap) { var pen = kap.querySelector('.pencere'); if (pen && !pen.hidden) { pen.hidden = true; document.body.classList.remove('pencere-acik'); } }
 
   // ------------------------------------------------------------ liste sayfası
+  // Kategori adından oyun: "İlkokul Motif Kategorisi" -> Motif; kalan kısım kademe: "İlkokul"
+  var OYUNLAR = ['Motif', 'Kulami', 'Pentago', 'Abluka', 'Mangala', 'Küre', 'Satranç', 'Sudoku', 'Kakuro', 'Q-bitz', 'Qbitz', 'Akıl Küpü', 'Tangram', 'Reversi',
+    'Hex', 'Go', 'Penguen', 'Quarto', 'Quoridor', 'Dama', 'Tavla', 'Rush Hour', 'Katamino', 'Hanoi', 'Zeka Küpü', 'Rubik', 'Sayı Bulmaca', 'Kendoku', 'Futoşiki', 'Nonogram'];
+  function oyunBul(kategori) {
+    var k = ' ' + katla(kategori || '') + ' ';
+    for (var i = 0; i < OYUNLAR.length; i++) if (k.indexOf(' ' + katla(OYUNLAR[i]) + ' ') >= 0) return OYUNLAR[i];
+    return '';
+  }
+  function kademe(kategori, oyun) {
+    var x = String(kategori || '').replace(/\s*kategorisi\s*$/i, '');
+    if (oyun) x = x.replace(new RegExp('\\s*' + oyun.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*', 'i'), ' ').trim();
+    return x || 'Sonuçlar';
+  }
+  // Aynı turnuvanın kategorileri oyuna göre: [{ oyun, kategoriler:[t...] }]
+  function oyunGruplari(L) {
+    var G = [], D = {};
+    L.slice().sort(function (a, b) { return (a.kategori || '').localeCompare(b.kategori || '', 'tr'); }).forEach(function (t) {
+      var o = oyunBul(t.kategori) || 'Diğer';
+      if (!D[o]) { D[o] = { oyun: o, kategoriler: [] }; G.push(D[o]); }
+      D[o].kategoriler.push(t);
+    });
+    G.sort(function (a, b) { return (a.oyun === 'Diğer') - (b.oyun === 'Diğer') || a.oyun.localeCompare(b.oyun, 'tr'); });
+    return G;
+  }
+
+  // Turnuva listesi: her turnuva (etkinlik, ör. "Iğdır İl Turnuvası") bir kart; altında kategorileri.
+  // Üstte şu an sürenler, altta tamamlananlar. Arama kutusu turnuva, kategori, şehir adında arar.
   function listeCiz(kap, L) {
     L = L.filter(function (t) { return !t.gizli; });
     if (!L.length) { kap.innerHTML = '<header class="trn-bas"><p class="etiket">Turnuvalar</p><h1>Turnuva sonuçları</h1><p class="lede">Yayımlanmış turnuva henüz yok.</p></header>'; return; }
     var gruplar = [], dizin = {};
     L.slice().sort(function (a, b) { return (b.guncelleme || '').localeCompare(a.guncelleme || ''); }).forEach(function (t) {
-      var k = t.etkinlik || t.kategori;
-      if (!dizin[k]) { dizin[k] = { ad: k, kunye: t.kunye || {}, turnuvalar: [] }; gruplar.push(dizin[k]); }
+      var k = (t.etkinlik || t.kategori || '').trim();
+      if (!dizin[k]) { dizin[k] = { ad: k, kunye: t.kunye || {}, turnuvalar: [], son: t.guncelleme || '' }; gruplar.push(dizin[k]); }
       dizin[k].turnuvalar.push(t);
     });
-    kap.innerHTML = '<header class="trn-bas"><p class="etiket">Turnuvalar</p><h1>Turnuva sonuçları</h1>' +
-      '<p class="lede">Sıralamalar, tur eşlendirmeleri ve okul sıralamaları. Süren turnuvalarda sayfa kendiliğinden yenilenir.</p></header>' +
-      gruplar.map(function (g) {
-        var k = g.kunye;
-        return '<section class="etkinlik"><div class="etkinlik-bas"><h2>' + e(g.ad) + '</h2><p class="kucuk">' + [k.tarih, k.sehir].filter(Boolean).map(e).join(' · ') + '</p></div>' +
-          '<ul class="kategori">' + g.turnuvalar.sort(function (a, b) { return (a.kategori || '').localeCompare(b.kategori || '', 'tr'); }).map(function (t) {
-            return '<li><a href="?t=' + encodeURIComponent(t.id) + '"><span class="kat-ad">' + e(t.kategori || t.etkinlik) + '</span>' +
-              '<span class="kucuk">' + (t.sporcu ? t.sporcu + ' sporcu' : '') + '</span>' +
+    // Süren: en az bir kategorisi bitmemiş ve son 3 gün içinde güncellenmiş
+    var simdi = Date.now();
+    gruplar.forEach(function (g) {
+      g.suruyor = g.turnuvalar.some(function (t) { return t.durum !== 'bitti' && simdi - new Date(t.guncelleme || 0).getTime() < 3 * 864e5; });
+    });
+    var kart = function (g) {
+      var k = g.kunye, tarih = k.tarih || (g.son ? new Date(g.son).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' }) : '');
+      var ara = katla([g.ad, k.sehir, k.tarih].concat(g.turnuvalar.map(function (t) { return t.kategori; })).join(' '));
+      return '<section class="etkinlik' + (g.suruyor ? ' suren' : '') + '" data-ara="' + e(ara) + '"><div class="etkinlik-bas"><h2>' + e(g.ad) + '</h2>' +
+        (g.suruyor ? '<span class="rozet canli">Canlı</span>' : '') + '</div>' +
+        '<p class="kucuk etkinlik-kunye">' + [tarih, k.sehir].filter(Boolean).map(e).join(' · ') + ' · ' + g.turnuvalar.length + ' kategori</p>' +
+        oyunGruplari(g.turnuvalar).map(function (og) {
+          var tek = og.oyun === 'Diğer';
+          return (tek ? '' : '<h3 class="oyun-ad">' + e(og.oyun) + '</h3>') + '<ul class="kategori">' + og.kategoriler.map(function (t) {
+            var ad = tek ? (t.kategori && t.kategori !== g.ad ? t.kategori : 'Sonuçlar') : kademe(t.kategori, og.oyun);
+            return '<li><a href="?t=' + encodeURIComponent(t.id) + '"><span class="kat-ad">' + e(ad) + '</span>' +
+              '<span class="kucuk">' + (t.sporcu ? e(t.sporcu) + ' sporcu' : '') + '</span>' +
               '<span class="rozet ' + (t.durum === 'bitti' ? 'bitti' : 'canli') + '">' + e(t.durumYazi || '') + '</span></a></li>';
-          }).join('') + '</ul></section>';
-      }).join('');
+          }).join('') + '</ul>';
+        }).join('') + '</section>';
+    };
+    var suren = gruplar.filter(function (g) { return g.suruyor; }), biten = gruplar.filter(function (g) { return !g.suruyor; });
+    kap.innerHTML = '<header class="trn-bas"><p class="etiket">Turnuvalar</p><h1>Turnuva sonuçları</h1>' +
+      '<p class="lede">Eşlendirmeler, sıralamalar ve okul / il sıralamaları. Süren turnuvalarda sayfa kendiliğinden yenilenir.</p></header>' +
+      (gruplar.length > 2 ? '<div class="arac"><label class="ara"><span class="gizli-metin">Turnuva ara</span><input type="search" id="liste-ara" placeholder="Turnuva ara (ör. Iğdır, Kulami)"></label></div>' : '') +
+      (suren.length ? '<h2 class="liste-bas">Şu an süren turnuvalar</h2>' + suren.map(kart).join('') : '') +
+      (biten.length ? '<h2 class="liste-bas">' + (suren.length ? 'Tamamlanan turnuvalar' : 'Turnuvalar') + '</h2>' + biten.map(kart).join('') : '') +
+      '<p class="kucuk ara-bos" hidden>Aramaya uyan turnuva yok.</p>';
+    var g = kap.querySelector('#liste-ara');
+    if (g) g.addEventListener('input', function () {
+      var q = katla(g.value.trim()), n = 0;
+      kap.querySelectorAll('section.etkinlik').forEach(function (s) { s.hidden = !!q && s.getAttribute('data-ara').indexOf(q) < 0; if (!s.hidden) n++; });
+      kap.querySelectorAll('.liste-bas').forEach(function (h) { var x = h.nextElementSibling, gor = false; while (x && x.tagName === 'SECTION') { if (!x.hidden) gor = true; x = x.nextElementSibling; } h.hidden = !gor; });
+      kap.querySelector('.ara-bos').hidden = n > 0;
+    });
   }
 
   // Son alınan veri telefonda saklanır: internet kesilirse en son eşlendirme ve sıralama görünmeye devam eder.
@@ -395,6 +461,7 @@
     };
     yukle(true).then(function (T) {
       var geri = document.getElementById('geri'); if (geri) geri.hidden = false;
+      getir('liste.json').then(function (L) { kap._kardes = L; if (kategoriGecis(T, L)) ciz(kap, kap._T, kap._durum); }).catch(function () {});
       if (T.durum !== 'bitti') setInterval(function () { if (!document.hidden) yukle(false).catch(function () {}); }, YENILE_SN * 1000);
     }).catch(function () {
       kap.innerHTML = '<header class="trn-bas"><h1>Turnuva bulunamadı</h1><p class="lede">Bağlantı eski olabilir.</p><p><a class="ok" href="./">Bütün turnuvalar</a></p></header>';
