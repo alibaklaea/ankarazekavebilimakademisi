@@ -5,7 +5,7 @@
   'use strict';
   var yerel = /^(localhost|127\.0\.0\.1|)$/.test(location.hostname);
   var VERI = window.TURNUVA_VERI || (yerel ? location.origin + '/turnuva/_veri/' : 'https://alibaklaea.github.io/turnuva-veri/');
-  var YENILE_SN = 60;
+  var YENILE_SN = 15;
 
   var e = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var katla = function (s) {
