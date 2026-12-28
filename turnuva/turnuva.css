@@ -136,3 +136,8 @@ table.trn.sablon td.sonuc { width: 5rem; }
 .kg-kat:hover { border-color: var(--murekkep); }
 .kg-kat.secili { background: var(--murekkep); color: #fff; border-color: var(--murekkep); font-weight: 600; }
 .kg-canli { width: 7px; height: 7px; border-radius: 50%; background: var(--vurgu); display: inline-block; }
+/* dar ekranda sekmeler kaydırılmadan sığsın ("Başlangıç listesi" kesilmesin) */
+@media (max-width: 560px) {
+  .sekmeler[role="tablist"] { flex-wrap: wrap; overflow-x: visible; margin-bottom: 1.5rem; }
+  .sekmeler[role="tablist"] button { padding: .7rem .15rem; margin-right: 1rem; font-size: .88rem; }
+}

@@ -1,11 +1,21 @@
 /* Turnuva sonuçları: liste ve turnuva sayfası.
-   Veri: VERI adresindeki liste.json + t/<id>.json (yönetim sayfası yazar).
+   Veri iki yerden okunur, hangisi yeniyse o gösterilir:
+     CANLI: aracı sunucunun canlı deposu. Onaylanan sonuç anında buradadır; turnuva sayfası "bekleyen bağlantı" ile
+            yeni sonuç gelene kadar bekler, gelince hemen çizer. Günlük izleme sınırı dolarsa o gün kullanılmaz.
+     VERI : GitHub sayfası (liste.json + t/<id>.json). Yayından 30-45 sn sonra güncellenir; her zaman yedek.
    Turnuva.ciz(kap, T) yönetim sayfasındaki önizlemede de kullanılır. */
 (function () {
   'use strict';
   var yerel = /^(localhost|127\.0\.0\.1|)$/.test(location.hostname);
   var VERI = window.TURNUVA_VERI || (yerel ? location.origin + '/turnuva/_veri/' : 'https://alibaklaea.github.io/turnuva-veri/');
+  var CANLI = window.TURNUVA_CANLI != null ? window.TURNUVA_CANLI : (yerel ? '' : 'https://turnuva-paylas.turnuvasonuc.workers.dev/veri/');
+  if (/ISCI_ALT_ALAN/.test(CANLI)) CANLI = '';   // aracı sunucu kurulmadan önce yalnız GitHub
   var YENILE_SN = 15;
+  function canliAcik() { try { return !!CANLI && +(localStorage.getItem('trn:canliKapali') || 0) < Date.now(); } catch (x) { return !!CANLI; } }
+  function canliKapat() {   // izleme sınırı doldu: gün (UTC) bitene kadar yalnız GitHub
+    var g = new Date(); g.setUTCHours(24, 0, 0, 0);
+    try { localStorage.setItem('trn:canliKapali', String(g.getTime())); } catch (x) { /* yer yok */ }
+  }
 
   var e = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var katla = function (s) {
@@ -21,13 +31,8 @@
   // SB ve ortalama hep iki ondalık: "9,50"
   function p2(n) { return typeof n === 'number' ? n.toFixed(2).replace('.', ',') : p(n); }
   var IKINCIL = { AM: 1, G: 1 };   // dar ekranda gizlenen ölçütler (sporcu penceresinde görünür)
-  // ad soyad yazımı: Swiss Manager "Demİr" gibi büyük İ bırakabiliyor
-  function ad(s) {
-    return String(s || '').split(' ').map(function (k) {
-      if (!k) return k;
-      return k.charAt(0).toLocaleUpperCase('tr') + k.slice(1).toLocaleLowerCase('tr').replace(/i̇/g, 'i');
-    }).join(' ');
-  }
+  // ad soyad Swiss Manager'da nasıl yazıldıysa öyle gösterilir (büyük/küçük harf değiştirilmez)
+  function ad(s) { return String(s == null ? '' : s); }
   function sonucYaz(s) {
     var m = String(s || '').match(/^(1|0|½|\+|-)-(1|0|½|\+|-)$/);
     return m ? e(m[1].replace('-', '−') + ' – ' + m[2].replace('-', '−')) : e(s);
@@ -343,7 +348,7 @@
     document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') kapat(kap); });
     kap.addEventListener('input', function (ev) { if (ev.target.type === 'search' && kap._durum && ev.target.id !== 'liste-ara') { kap._durum.ara = ev.target.value; suz(kap); } });
   }
-  function kapat(kap) { var pen = kap.querySelector('.pencere'); if (pen && !pen.hidden) { pen.hidden = true; document.body.classList.remove('pencere-acik'); } }
+  function kapat(kap) { var pen = kap.querySelector('.pencere'); if (pen && !pen.hidden) { pen.hidden = true; document.body.classList.remove('pencere-acik'); if (kap._kapaninca) setTimeout(kap._kapaninca, 0); } }
 
   // ------------------------------------------------------------ liste sayfası
   // Kategori adından oyun: "İlkokul Motif Kategorisi" -> Motif; kalan kısım kademe: "İlkokul"
@@ -374,6 +379,7 @@
   // Turnuva listesi: her turnuva (etkinlik, ör. "Iğdır İl Turnuvası") bir kart; altında kategorileri.
   // Üstte şu an sürenler, altta tamamlananlar. Arama kutusu turnuva, kategori, şehir adında arar.
   function listeCiz(kap, L) {
+    var eskiAra = kap.querySelector('#liste-ara'), araDeger = eskiAra ? eskiAra.value : '';
     L = L.filter(function (t) { return !t.gizli; });
     if (!L.length) { kap.innerHTML = '<header class="trn-bas"><p class="etiket">Turnuvalar</p><h1>Turnuva sonuçları</h1><p class="lede">Yayımlanmış turnuva henüz yok.</p></header>'; return; }
     var gruplar = [], dizin = {};
@@ -417,13 +423,41 @@
       kap.querySelectorAll('.liste-bas').forEach(function (h) { var x = h.nextElementSibling, gor = false; while (x && x.tagName === 'SECTION') { if (!x.hidden) gor = true; x = x.nextElementSibling; } h.hidden = !gor; });
       kap.querySelector('.ara-bos').hidden = n > 0;
     });
+    if (g && araDeger) { g.value = araDeger; g.dispatchEvent(new Event('input')); }
   }
 
+  // Süre sınırlı istek: yanıt vermeyen bağlantı sayfayı kilitlemesin
+  function sureli(url, ms) {
+    if (!window.AbortController) return fetch(url, { cache: 'no-store' });
+    var c = new AbortController(), z = setTimeout(function () { c.abort(); }, ms);
+    return fetch(url, { cache: 'no-store', signal: c.signal }).then(function (r) { clearTimeout(z); return r; }, function (h) { clearTimeout(z); throw h; });
+  }
+  function al(kok, yol, ek) {
+    return sureli(kok + yol + (yol.indexOf('?') < 0 ? '?' : '&') + (ek || '') + 'v=' + Date.now(), 20000)
+      .then(function (r) { if (r.status === 429) { canliKapat(); throw new Error('429'); } if (!r.ok) throw new Error(r.status); return r.json(); });
+  }
+  var yeni = function (a, b) { return String((a && a.guncelleme) || '') >= String((b && b.guncelleme) || '') ? a : b; };
+  // İki listeyi birleştir: her turnuvanın en yeni satırı
+  function birlestir(A, B) {
+    var M = {}, sira = [];
+    (A || []).concat(B || []).forEach(function (x) { if (!x || !x.id) return; if (!M[x.id]) sira.push(x.id); M[x.id] = M[x.id] ? yeni(M[x.id], x) : x; });
+    return sira.map(function (k) { return M[k]; });
+  }
+  // İki kaynaktan oku, yeni olanı al
+  function ikiKaynak(yol) {
+    var s = [null, null], hata = [null, null];
+    var p = [al(VERI, yol).then(function (j) { s[0] = j; }, function (h) { hata[0] = h; })];
+    if (canliAcik()) p.push(al(CANLI, yol, 'izleyici=1&').then(function (j) { s[1] = j; }, function (h) { hata[1] = h; }));
+    return Promise.all(p).then(function () {
+      if (s[0] && s[1]) return yol === 'liste.json' ? birlestir(s[0], s[1]) : yeni(s[1], s[0]);
+      if (s[0] || s[1]) return s[0] || s[1];
+      throw hata[0] || hata[1] || new Error('yok');
+    });
+  }
   // Son alınan veri telefonda saklanır: internet kesilirse en son eşlendirme ve sıralama görünmeye devam eder.
   function getir(yol) {
     var anahtar = 'trn:' + yol;
-    return fetch(VERI + yol + (yol.indexOf('?') < 0 ? '?' : '&') + 'v=' + Date.now(), { cache: 'no-store' })
-      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+    return ikiKaynak(yol)
       .then(function (j) {
         try { localStorage.setItem(anahtar, JSON.stringify({ z: Date.now(), j: j })); } catch (e) { /* yer yok */ }
         cevrimdisi(null); return j;
@@ -443,31 +477,75 @@
 
   function baslat() {
     var kap = document.getElementById('turnuva'); if (!kap) return;
+    if (window.TURNUVA_ONIZLEME) return;   // yönetim ekranı: yalnız önizleme çizer
     var id = new URLSearchParams(location.search).get('t');
     baglaOlaylar(kap);
     var hata = function () { kap.innerHTML = '<header class="trn-bas"><h1>Sonuçlara ulaşılamadı</h1><p class="lede">Bağlantınızı denetleyip sayfayı yenileyin.</p><p><a class="ok" href="./">Bütün turnuvalar</a></p></header>'; };
     if (!id) {
-      getir('liste.json').then(function (L) { listeCiz(kap, L); }).catch(hata);
+      getir('liste.json').then(function (L) { kap._liste = JSON.stringify(L); listeCiz(kap, L); }).catch(hata);
+      setInterval(function () {   // yeni turnuva ya da durum değişikliği listeye gelsin (arama yazılırken bozmadan)
+        if (document.hidden || (document.activeElement && document.activeElement.tagName === 'INPUT')) return;
+        getir('liste.json').then(function (L) { var j = JSON.stringify(L); if (j !== kap._liste) { kap._liste = j; listeCiz(kap, L); } }).catch(function () {});
+      }, 60000);
       return;
     }
-    var yukle = function (ilk) {
-      return getir('t/' + encodeURIComponent(id) + '.json').then(function (T) {
-        if (!ilk && kap._T && kap._T.guncelleme === T.guncelleme) return T;
-        document.title = (T.kategori || T.etkinlik) + ' · Turnuva sonuçları';
-        var pen = kap.querySelector('.pencere'); var acik = pen && !pen.hidden;
-        if (!acik) ciz(kap, T, kap._durum ? Object.assign({}, kap._durum, { tur: ilk ? null : kap._durum.tur, srTur: ilk ? null : kap._durum.srTur }) : null);
-        return T;
-      });
+    var bekleyenCiz = null;
+    var goster = function (T, ilk) {
+      if (!ilk && kap._T && String(kap._T.guncelleme || '') >= String(T.guncelleme || '')) return T;   // eski ya da aynı sürüm
+      document.title = (T.kategori || T.etkinlik) + ' · Turnuva sonuçları';
+      var pen = kap.querySelector('.pencere'); var acik = pen && !pen.hidden;
+      if (acik) { if (!bekleyenCiz || String(bekleyenCiz.guncelleme || '') < String(T.guncelleme || '')) bekleyenCiz = T; return T; }   // sporcu penceresi açıkken bozulmasın; kapanınca çizilir
+      var d = kap._durum, eskiT = kap._T, tur = null, srTur = null;
+      if (d && !ilk && eskiT) {
+        // kullanıcı son turu izliyorsa yeni tur gelince ona geçilir; eski bir tura bakıyorsa yerinde kalır
+        var eskiTurlar = turNolari(eskiT), eskiSon = eskiTurlar[eskiTurlar.length - 1];
+        tur = d.tur === eskiSon ? null : d.tur;
+        var eskiSr = eskiT.hesap ? hesapTurlari(eskiT) : [];
+        srTur = d.srTur && d.srTur !== eskiSr[eskiSr.length - 1] ? d.srTur : null;
+      }
+      var odak = document.activeElement, araOdak = odak && odak.type === 'search' && kap.contains(odak), secim = araOdak ? [odak.selectionStart, odak.selectionEnd] : null;
+      ciz(kap, T, d ? Object.assign({}, d, { tur: tur, srTur: srTur }) : null);
+      if (araOdak) { var yeniAra = kap.querySelector('input[type=search]'); if (yeniAra) { yeniAra.focus(); try { yeniAra.setSelectionRange(secim[0], secim[1]); } catch (h) { /* */ } } }
+      return T;
+    };
+    kap._kapaninca = function () { var pen = kap.querySelector('.pencere'); if (bekleyenCiz && (!pen || pen.hidden)) { var T = bekleyenCiz; bekleyenCiz = null; goster(T); } };
+    kap.addEventListener('click', function () { setTimeout(kap._kapaninca, 50); });
+    var yukle = function (ilk) { return getir('t/' + encodeURIComponent(id) + '.json').then(function (T) { return goster(T, ilk); }); };
+    // Canlı: yeni sonuç gelene kadar bekleyen bağlantı (sunucu en çok 25 sn tutar), gelince hemen çiz
+    var canliSurum = '', canliSon = 0;
+    var canliDongu = function () {
+      if (!canliAcik() || (kap._T && kap._T.durum === 'bitti')) return;
+      if (document.hidden) { document.addEventListener('visibilitychange', function f() { if (!document.hidden) { document.removeEventListener('visibilitychange', f); canliDongu(); } }); return; }
+      sureli(CANLI + 't/' + encodeURIComponent(id) + '.json?izleyici=1&bekle=' + encodeURIComponent(canliSurum) + '&v=' + Date.now(), 40000)
+        .then(function (r) {
+          if (r.status === 304) { canliSon = Date.now(); return null; }
+          if (r.status === 429) { canliKapat(); return null; }
+          if (!r.ok) throw new Error(r.status);
+          return r.json();
+        })
+        .then(function (T) { if (T) { canliSon = Date.now(); canliSurum = T.guncelleme || ''; goster(T); } setTimeout(canliDongu, 300); })
+        .catch(function () { setTimeout(canliDongu, 15000); });
     };
     yukle(true).then(function (T) {
       var geri = document.getElementById('geri'); if (geri) geri.hidden = false;
       getir('liste.json').then(function (L) { kap._kardes = L; if (kategoriGecis(T, L)) ciz(kap, kap._T, kap._durum); }).catch(function () {});
-      if (T.durum !== 'bitti') setInterval(function () { if (!document.hidden) yukle(false).catch(function () {}); }, YENILE_SN * 1000);
+      if (T.durum !== 'bitti') {
+        canliSurum = T.guncelleme || ''; canliDongu();
+        // Yedek: GitHub sayfası (canlı kapalıysa ya da bağlantı koptuysa sonuçlar buradan gelir)
+        var sonYedek = 0;
+        setInterval(function () {
+          if (document.hidden) return;
+          var canliCalisiyor = canliAcik() && Date.now() - canliSon < 60000;
+          if (canliCalisiyor && Date.now() - sonYedek < 120000) return;   // canlı bağlantı sağlamken GitHub'a 2 dk'da bir bakılır
+          sonYedek = Date.now();
+          al(VERI, 't/' + encodeURIComponent(id) + '.json').then(function (T) { goster(T); }).catch(function () {});
+        }, YENILE_SN * 1000);
+      }
     }).catch(function () {
       kap.innerHTML = '<header class="trn-bas"><h1>Turnuva bulunamadı</h1><p class="lede">Bağlantı eski olabilir.</p><p><a class="ok" href="./">Bütün turnuvalar</a></p></header>';
     });
   }
 
-  window.Turnuva = { getir: getir, ciz: ciz, bagla: baglaOlaylar, durumYazi: durumYazi, okullar: okullar, sonTur: sonTur, VERI: VERI };
+  window.Turnuva = { getir: getir, ciz: ciz, bagla: baglaOlaylar, durumYazi: durumYazi, okullar: okullar, sonTur: sonTur, VERI: VERI, CANLI: CANLI };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', baslat); else baslat();
 })();

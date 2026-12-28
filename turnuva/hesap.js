@@ -83,7 +83,9 @@
   }
 
   // k turdan sonra sporcu sıralaması
-  function sporcuSiralamasi(T, k, olcutler) {
+  // ayar (Swiss Manager dosyasından, T.esitlik): bhsSade = BHs rakiplerin sade BH'siyle; winHukmen === false = hükmen galibiyet WIN'e sayılmaz
+  function sporcuSiralamasi(T, k, olcutler, ayar) {
+    ayar = ayar || T.esitlik || {};
     olcutler = olcutler || TAZOF;
     var sporcular = sporcuListesi(T);
     var H = {};
@@ -117,12 +119,14 @@
       if (v.length <= kes) return 0;
       return v.slice(kes).reduce(function (a, b) { return a + b; }, 0);
     };
+    // sade BH: rakiplerinin puanı (onların oynanmayan turu ½), kendi bay / yok turu ½ × tur (sanal rakip yok)
+    var bhSade = function (ad) { return H[ad].turlar.reduce(function (a, e) { return a + (e.rakip ? duz(e.rakip) : 0.5 * tur); }, 0); };
     var hesap = {
       BH1: function (ad) { return bh(ad, 1); },
       BH: function (ad) { return bh(ad, 0); },
       SB: function (ad) { return H[ad].turlar.reduce(function (a, e) { return a + deger(ad, e) * e.puan; }, 0); },
-      SBH: function (ad) { return H[ad].turlar.reduce(function (a, e) { return a + (e.rakip ? bh(e.rakip, 0) : e.puan > 0 ? 0.5 * tur : 0); }, 0); },  // SM: hükmende gerçek rakibin BH'si; bay ½×tur; gelmediği tur 0
-      G: function (ad) { return H[ad].turlar.filter(function (e) { return e.puan === 1; }).length; }
+      SBH: function (ad) { return H[ad].turlar.reduce(function (a, e) { return a + (e.rakip ? (ayar.bhsSade ? bhSade(e.rakip) : bh(e.rakip, 0)) : e.puan > 0 ? 0.5 * tur : 0); }, 0); },  // SM: hükmende gerçek rakibin BH'si; bay ½×tur; gelmediği tur 0
+      G: function (ad) { return H[ad].turlar.filter(function (e) { return e.puan === 1 && (ayar.winHukmen !== false || e.oynandi || !e.rakip); }).length; }
     };
     var satir = sporcular.map(function (s) { return { ad: s.ad, no: s.no, kulup: s.kulup, puan: H[s.ad].puan, eb: {} }; });
     olcutler.forEach(function (o, i) {
