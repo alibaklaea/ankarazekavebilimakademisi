@@ -182,6 +182,12 @@
       g.adlar = say.map(function (r) { return r.ad; });
       delete g.uyeler;
     });
+    grupSirala(L, olcutler);
+    L.olcutler = olcutler; L.disarida = disarida;
+    return L;
+  }
+  // toplam puan → ölçütlerin toplamı sırasıyla (ör. BH → SB → BHs); hepsi eşitse aynı sıra
+  function grupSirala(L, olcutler) {
     var esit = function (a, b) { return a.puan === b.puan && olcutler.every(function (o) { return a.eb[o] === b.eb[o]; }); };
     L.sort(function (a, b) {
       if (b.puan !== a.puan) return b.puan - a.puan;
@@ -189,12 +195,28 @@
       return a.ad.localeCompare(b.ad, 'tr');
     });
     L.forEach(function (g, i) { g.sira = i && esit(L[i - 1], g) ? L[i - 1].sira : i + 1; });
-    L.olcutler = olcutler; L.disarida = disarida;
     return L;
   }
 
+  // Kademe genel sıralaması (ör. il turnuvasında İlkokul'un bütün oyunları): her oyunun grup sıralaması toplanır.
+  // parcalar: [{ liste: grupSiralamasi sonucu }] ; oyun[i] = o grubun i. oyundaki puanı
+  function genelSiralama(parcalar, olcutler) {
+    var G = {}, L = [];
+    parcalar.forEach(function (p, i) {
+      (p.liste || []).forEach(function (g) {
+        var x = G[g.ad];
+        if (!x) { x = G[g.ad] = { ad: g.ad, sporcu: 0, puan: 0, eb: {}, oyun: {} }; olcutler.forEach(function (o) { x.eb[o] = 0; }); L.push(x); }
+        x.sporcu += g.sporcu || 0; x.puan += g.puan || 0; x.oyun[i] = g.puan || 0;
+        olcutler.forEach(function (o) { x.eb[o] += (g.eb && g.eb[o]) || 0; });
+      });
+    });
+    L.forEach(function (x) { x.puan = yuvarla(x.puan); olcutler.forEach(function (o) { x.eb[o] = yuvarla(x.eb[o]); }); });
+    return grupSirala(L, olcutler);
+  }
+
   var api = { TAZOF: TAZOF, ADLAR: ADLAR, olcutBul: olcutBul, sonucCoz: sonucCoz, bayPuan: bayPuan, turTamMi: turTamMi,
-              tamTurlar: tamTurlar, sporcuListesi: sporcuListesi, sporcuSiralamasi: sporcuSiralamasi, grupSiralamasi: grupSiralamasi };
+              tamTurlar: tamTurlar, sporcuListesi: sporcuListesi, sporcuSiralamasi: sporcuSiralamasi, grupSiralamasi: grupSiralamasi,
+              genelSiralama: genelSiralama };
   kok.TrnHesap = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

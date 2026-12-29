@@ -141,3 +141,16 @@ table.trn.sablon td.sonuc { width: 5rem; }
   .sekmeler[role="tablist"] { flex-wrap: wrap; overflow-x: visible; margin-bottom: 1.5rem; }
   .sekmeler[role="tablist"] button { padding: .7rem .15rem; margin-right: 1rem; font-size: .88rem; }
 }
+/* veli takibi */
+.takip-kutu { display: flex; flex-wrap: wrap; align-items: baseline; gap: .3rem .8rem; margin: 0 0 1.5rem; padding: .8rem 1rem; border-left: 4px solid var(--vurgu); background: #fbf7e8; }
+.takip-kutu .etiket { margin: 0; width: 100%; }
+.takip-kutu .sporcu { font-weight: 700; font-size: 1.05rem; }
+.takip-dugmeler { display: flex; flex-wrap: wrap; gap: .5rem; margin: .2rem 0 1rem; }
+.takip-dugmeler .dugme { font-size: .85rem; padding: .45rem .8rem; }
+/* çok dar ekran (eski telefonlar): eşlendirmede adlar alt satıra geçsin, sonuç sütunu daralsın */
+@media (max-width: 420px) {
+  table.trn.sablon { font-size: .8rem; }
+  table.trn.sablon td.sonuc { width: 3rem; white-space: nowrap; }
+  table.trn.sablon .sporcu { white-space: normal; word-break: break-word; }
+  table.trn.sablon td.no { width: 1.6rem; }
+}

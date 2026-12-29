@@ -130,7 +130,11 @@
   }
 
   // ------------------------------------------------------------ program (Turnuva Paylaş) hesapları
-  function hesapTurlari(T) { return Object.keys((T.hesap || {}).grup || {}).map(Number).sort(function (a, b) { return a - b; }); }
+  function hesapTurlari(T) {   // okul sıralaması gizliyken (grupGizli) turlar sporcu sıralamasından gelir
+    var H = T.hesap || {}, k = Object.keys(H.grup || {}).concat(Object.keys(H.grupGizli ? H.sporcu || {} : {}));
+    if (H.grupGizli) for (var i = 1; i <= (+H.tamamTur || 0); i++) k.push(i);
+    return k.map(Number).filter(function (x, i, A) { return A.indexOf(x) === i; }).sort(function (a, b) { return a - b; });
+  }
   function sonSporcu(T) {
     var S = (T.hesap || {}).sporcu || {}, L = Object.keys(S).map(Number);
     return L.length ? S[Math.max.apply(null, L)] : null;
@@ -162,7 +166,9 @@
     } else {
       h += '<p class="kucuk aciklama" style="margin-bottom:1.5rem">Sporcu sıralaması ' + (Hs.ilkSporcuTuru || 3) + '. turdan sonra yayınlanır.</p>';
     }
+    if (Hs.grupGizli) return h + '<p class="kucuk aciklama" id="grup-siralama" style="margin-top:2rem">' + e(Hs.grupAdi) + ' sıralaması turnuva tamamlanınca yayınlanır.</p>' + genelBolum(Hs);
     var G = Hs.grup[k] || [];
+    if (Hs.grupOzel) h += '<p class="kucuk aciklama" style="margin-top:2rem;padding:.6rem .8rem;border-left:3px solid #c9a227;background:#fbf7e8">Bu ' + e(Hs.grupAdi.toLocaleLowerCase('tr')) + ' sıralaması henüz yayınlanmadı: yalnız siz görüyorsunuz. Turnuva tamamlanınca (ya da programda “şimdi paylaş” seçilince) sitede açılır.</p>';
     h += '<p class="sablon-satir" id="grup-siralama" style="margin-top:2.5rem">' + e(Hs.grupAdi.toLocaleUpperCase('tr')) + ' SIRALAMASI | ' + k + '. Tur sonrası |</p>' +
       '<div class="tablo-kap"><table class="trn sablon"><thead><tr><th class="sag">Sıra</th><th>' + e(Hs.grupAdi) + '</th><th class="sag">Sporcu</th><th class="sag">Toplam puan</th>' +
       grupOl.map(function (x) { return '<th class="sag okulsut">' + e(x.ad) + '</th>'; }).join('') + '<th class="sag okulsut">Ortalama</th></tr></thead><tbody>' +
@@ -173,8 +179,28 @@
           '<td class="sag">' + e(g.sporcu) + (g.sayilan < g.sporcu ? ' <span class="kucuk">(' + e(g.sayilan) + ' sayıldı)</span>' : '') + '</td><td class="sag puan">' + p(g.puan) + '</td>' +
           grupOl.map(function (x) { return '<td class="sag okulsut">' + (x.o === 'SB' ? p2(g.eb[x.o]) : p(g.eb[x.o])) + '</td>'; }).join('') + '<td class="sag okulsut">' + p2(g.ortalama) + '</td></tr>';
       }).join('') + '</tbody></table></div>' +
-      '<p class="kucuk aciklama">' + (T.okulEnIyi ? 'Her ' + (il ? 'ilçeden' : 'okuldan') + ' en iyi ' + T.okulEnIyi + ' sporcunun puanı sayılır. ' : 'Bütün sporcuların puanı toplanır. ') +
+      '<p class="kucuk aciklama">' + (T.okulEnIyi ? 'Her ' + (il ? 'ilçeden' : 'okuldan') + ' en iyi ' + e(T.okulEnIyi) + ' sporcunun puanı sayılır. ' : 'Bütün sporcuların puanı toplanır. ') +
       'Eşitlikte sırasıyla ' + grupOl.map(function (x) { return e(x.ad); }).join(', ') + ' toplamına bakılır.</p>';
+    return h + genelBolum(Hs);
+  }
+
+  // Kademe genel sıralaması: aynı kademedeki bütün oyunların okul / ilçe puanları toplanır (ör. il turnuvasında İlkokul ilçe sıralaması)
+  function genelBolum(Hs) {
+    if (Hs.genelGizli) return '<p class="kucuk aciklama" style="margin-top:2rem">' + e(Hs.genelGizli.kademe) + ' genel ' + e((Hs.genelGizli.grupAdi || 'okul').toLocaleLowerCase('tr')) + ' sıralaması bütün oyunlar tamamlanınca yayınlanır.</p>';
+    var G = Hs.genel; if (!G || !G.liste) return '';
+    var gA = G.grupAdi || 'Okul', ol = G.olcutler.map(function (o, i) { return { o: o, ad: G.adlar[i] }; }), h = '';
+    if (G.genelOzel) h += '<p class="kucuk aciklama" style="margin-top:2rem;padding:.6rem .8rem;border-left:3px solid #c9a227;background:#fbf7e8">Bu genel sıralama henüz yayınlanmadı: yalnız siz görüyorsunuz. Bütün oyunlar tamamlanınca (ya da programda “şimdi paylaş” seçilince) sitede açılır.</p>';
+    h += '<p class="sablon-satir" id="genel-siralama" style="margin-top:2.5rem">' + e((G.kademe + ' genel ' + gA.toLocaleLowerCase('tr') + ' sıralaması').toLocaleUpperCase('tr')) + ' |' + (G.tamam ? ' Final |' : ' Sürüyor |') + '</p>' +
+      '<div class="tablo-kap"><table class="trn sablon"><thead><tr><th class="sag">Sıra</th><th>' + e(gA) + '</th><th class="sag">Sporcu</th>' +
+      G.oyunlar.map(function (o) { return '<th class="sag okulsut">' + e(o.ad) + (o.bitti ? '' : ' <span class="kucuk">(' + e(o.tur) + '. tur)</span>') + '</th>'; }).join('') +
+      '<th class="sag">Toplam puan</th>' + ol.map(function (x) { return '<th class="sag okulsut">' + e(x.ad) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      G.liste.map(function (g, j) {
+        var es = j && G.liste[j - 1].sira === g.sira;
+        return '<tr data-ara="' + e(katla(g.ad)) + '"' + (g.sira <= 3 && !es ? ' class="ilk' + g.sira + '"' : '') + '><td class="sag no">' + (es ? '' : e(g.sira)) + '</td><td>' + e(g.ad) + '</td><td class="sag">' + e(g.sporcu) + '</td>' +
+          G.oyunlar.map(function (o, i) { return '<td class="sag okulsut">' + (g.oyun[i] != null ? p(g.oyun[i]) : '–') + '</td>'; }).join('') +
+          '<td class="sag puan">' + p(g.puan) + '</td>' + ol.map(function (x) { return '<td class="sag okulsut">' + (x.o === 'SB' ? p2(g.eb[x.o]) : p(g.eb[x.o])) + '</td>'; }).join('') + '</tr>';
+      }).join('') + '</tbody></table></div>' +
+      '<p class="kucuk aciklama">' + e(G.kademe) + ' kategorisindeki ' + G.oyunlar.length + ' oyunun ' + e(gA.toLocaleLowerCase('tr')) + ' puanları toplanır. Eşitlikte sırasıyla ' + ol.map(function (x) { return e(x.ad); }).join(', ') + ' toplamına bakılır.</p>';
     return h;
   }
 
@@ -261,10 +287,24 @@
     return '<div class="pencere-ic" role="dialog" aria-modal="true" aria-label="' + e(ad(isim)) + '">' +
       '<button class="kapat" aria-label="Kapat">×</button>' +
       '<p class="etiket">' + e(s.kulup || '') + '</p><h2>' + e(ad(isim)) + '</h2>' +
+      '<p class="takip-dugmeler"><button class="dugme cizgili takip-et" type="button" data-ad="' + e(isim) + '">' + (takipAl(T) === isim ? '★ Takip ediliyor (bırak)' : '☆ Bu sporcuyu takip et') + '</button>' +
+        '<button class="dugme cizgili sporcu-paylas" type="button" data-ad="' + e(isim) + '">Bağlantıyı paylaş</button></p>' +
       (r ? '<p class="ozet"><span><b>' + e(r.sira) + '.</b> sıra</span><span><b>' + p(r.puan) + '</b> puan</span>' + (s.no ? '<span>Başlangıç no <b>' + e(s.no) + '</b></span>' : '') + '</p>' : '') +
       (r && r.eb && T.hesap ? '<p class="ozet kucuk">' + T.hesap.olcutler.map(function (o, i) { return '<span>' + e(T.hesap.adlar[i]) + ' <b>' + (o === 'SB' ? p2(r.eb[o]) : p(r.eb[o])) + '</b></span>'; }).join('') + '</p>' : '') +
       (L.length ? '<div class="tablo-kap"><table class="trn dar"><thead><tr><th class="sag">Tur</th><th>Renk</th><th>Rakip</th><th>P</th><th class="orta">Sonuç</th></tr></thead><tbody>' + satir + '</tbody></table></div>'
         : '<p class="kucuk">Tur bilgisi yok.</p>') + '</div>';
+  }
+
+  // Veli için takip: seçilen sporcu bu cihazda hatırlanır; sayfanın üstünde "şu an hangi masada, kimle" görünür
+  function takipAl(T) { try { return localStorage.getItem('trn:takip:' + T.id) || ''; } catch (h) { return ''; } }
+  function takipYaz(T, ad_) { try { if (ad_) localStorage.setItem('trn:takip:' + T.id, ad_); else localStorage.removeItem('trn:takip:' + T.id); } catch (h) { /* */ } }
+  function takipKutusu(T) {
+    var isim = takipAl(T); if (!isim) return '';
+    var turlar = turNolari(T), n = turlar[turlar.length - 1], t = n && T.turlar[n], m = null, bay = false;
+    if (t) { m = t.masalar.find(function (x) { return x.sol.ad === isim || x.sag.ad === isim; }); bay = !m && (t.bay || []).some(function (b) { return b.ad === isim; }); }
+    var rakip = m ? (m.sol.ad === isim ? m.sag : m.sol) : null;
+    var nerede = !t ? 'Eşlendirme henüz yok.' : bay ? n + '. turda bay (tur atladı).' : m ? n + '. tur · <b>' + e(m.masa == null ? '' : m.masa) + '. masa</b> · rakip ' + e(ad(rakip.ad)) + (m.sonuc ? ' · sonuç <b>' + sonucYaz(String(m.sonuc)) + '</b>' : ' · oynanıyor') : n + '. turun eşlendirmesinde yok.';
+    return '<div class="takip-kutu"><span class="etiket">Takip ettiğiniz</span><button class="sporcu" data-ad="' + e(isim) + '">' + e(ad(isim)) + '</button><span>' + nerede + '</span></div>';
   }
 
   // Bir turnuvanın tamamını kap içine çizer. sekme: 'siralama' | 'tur' | 'okul' | 'liste'
@@ -295,11 +335,11 @@
         '<p class="trn-durum"><span class="rozet ' + (T.durum === 'bitti' ? 'bitti' : 'canli') + '">' + e(durumYazi(T)) + '</span>' +
           (T.guncelleme ? '<span class="kucuk">Son güncelleme ' + e(zaman(T.guncelleme)) + '</span>' : '') + '</p>' +
       '</header>' +
-      kategoriGecis(T, kap._kardes) +
+      kategoriGecis(T, kap._kardes) + takipKutusu(T) +
       '<div class="sekmeler" role="tablist">' + sek.map(function (s) {
         return '<button role="tab" data-sekme="' + s[0] + '" aria-selected="' + (durum.sekme === s[0]) + '">' + s[1] + '</button>';
       }).join('') + '</div>' +
-      '<div class="arac"><label class="ara"><span class="gizli-metin">Ara</span><input type="search" placeholder="Sporcu ya da okul ara" value="' + e(durum.ara || '') + '"></label>' +
+      '<div class="arac"><label class="ara"><span class="gizli-metin">Ara</span><input type="search" placeholder="Çocuğunuzun adı ya da okul" value="' + e(durum.ara || '') + '"></label>' +
         '<button class="dugme cizgili yazdir" type="button">Yazdır</button></div>' +
       '<div class="trn-govde">' + (durum.sekme !== 'liste' ? '<div class="sablon-ust"><b>' + e(T.etkinlik || T.kategori) + '</b>' + (T.kategori && T.etkinlik ? '<span>' + e(T.kategori) + '</span>' : '') + '</div>' : '') + ic + '</div>' +
       '<p class="kucuk ara-bos" hidden>Aramaya uyan kayıt yok. Başka bir sekmeye ya da tura bakın.</p>' +
@@ -342,13 +382,21 @@
         var pen = kap.querySelector('.pencere');
         pen.innerHTML = sporcuPenceresi(kap._T, b.dataset.ad); pen.hidden = false; document.body.classList.add('pencere-acik');
         pen.querySelector('.kapat').focus();
+      } else if (b.classList.contains('takip-et')) {
+        var ta = takipAl(kap._T) === b.dataset.ad ? '' : b.dataset.ad; takipYaz(kap._T, ta);
+        b.textContent = ta ? '★ Takip ediliyor (bırak)' : '☆ Bu sporcuyu takip et'; kap._takipDegisti = true;
+      } else if (b.classList.contains('sporcu-paylas')) {
+        var url = location.origin + location.pathname + '?t=' + encodeURIComponent(kap._T.id) + '&s=' + encodeURIComponent(b.dataset.ad);
+        if (navigator.share) navigator.share({ title: ad(b.dataset.ad) + ' · ' + (kap._T.kategori || kap._T.etkinlik), url: url }).catch(function () {});
+        else if (navigator.clipboard) navigator.clipboard.writeText(url).then(function () { b.textContent = 'Bağlantı kopyalandı ✓'; }, function () { window.prompt('Bağlantı:', url); });
+        else window.prompt('Bağlantı:', url);
       } else if (b.classList.contains('kapat')) kapat(kap);
     });
     kap.addEventListener('click', function (ev) { if (ev.target.classList && ev.target.classList.contains('pencere')) kapat(kap); });
     document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') kapat(kap); });
     kap.addEventListener('input', function (ev) { if (ev.target.type === 'search' && kap._durum && ev.target.id !== 'liste-ara') { kap._durum.ara = ev.target.value; suz(kap); } });
   }
-  function kapat(kap) { var pen = kap.querySelector('.pencere'); if (pen && !pen.hidden) { pen.hidden = true; document.body.classList.remove('pencere-acik'); if (kap._kapaninca) setTimeout(kap._kapaninca, 0); } }
+  function kapat(kap) { var pen = kap.querySelector('.pencere'); if (pen && !pen.hidden) { pen.hidden = true; document.body.classList.remove('pencere-acik'); if (kap._takipDegisti && kap._T) { kap._takipDegisti = false; ciz(kap, kap._T, kap._durum); } if (kap._kapaninca) setTimeout(kap._kapaninca, 0); } }
 
   // ------------------------------------------------------------ liste sayfası
   // Kategori adından oyun: "İlkokul Motif Kategorisi" -> Motif; kalan kısım kademe: "İlkokul"
@@ -505,6 +553,11 @@
       }
       var odak = document.activeElement, araOdak = odak && odak.type === 'search' && kap.contains(odak), secim = araOdak ? [odak.selectionStart, odak.selectionEnd] : null;
       ciz(kap, T, d ? Object.assign({}, d, { tur: tur, srTur: srTur }) : null);
+      // ?s=<ad>: paylaşılan sporcu bağlantısı, açılışta o sporcunun penceresi
+      var sp = ilk && new URLSearchParams(location.search).get('s');
+      if (sp && (T.sporcular || []).some(function (x) { return x.ad === sp; })) {
+        var pn = kap.querySelector('.pencere'); pn.innerHTML = sporcuPenceresi(T, sp); pn.hidden = false; document.body.classList.add('pencere-acik');
+      }
       if (araOdak) { var yeniAra = kap.querySelector('input[type=search]'); if (yeniAra) { yeniAra.focus(); try { yeniAra.setSelectionRange(secim[0], secim[1]); } catch (h) { /* */ } } }
       return T;
     };
